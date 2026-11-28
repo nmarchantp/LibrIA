@@ -33,8 +33,9 @@ export default function RegistrationPasswordFields({ disabled = false }) {
         placeholder="Vuelve a ingresar tu contraseña" aria-invalid={mismatch || undefined}
         aria-describedby={confirmation ? `${id}-match` : undefined} />
     </label>
-    {confirmation && <p id={`${id}-match`} className={`password-match${mismatch ? ' is-mismatch' : ''}`} role="status">
-      {mismatch ? 'Las contraseñas no coinciden.' : 'Las contraseñas coinciden.'}
-    </p>}
+    {/* Always rendered so the line's space is reserved and the form does not jump while typing. */}
+    <p id={`${id}-match`} className={`password-match${mismatch ? ' is-mismatch' : ''}`} role="status">
+      {confirmation ? mismatch ? 'Las contraseñas no coinciden.' : 'Las contraseñas coinciden.' : ''}
+    </p>
   </div>
 }

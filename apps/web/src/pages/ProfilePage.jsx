@@ -1,6 +1,6 @@
 import ProfilePrivacySettings from '../components/ProfilePrivacySettings'
 import ProfileShowcase from '../components/ProfileShowcase'
-import { BookOpen, BrainCircuit, CalendarDays, Library, Lightbulb, StickyNote, UserRound } from 'lucide-react'
+import { BookOpen, BrainCircuit, CalendarDays, Compass, Library, Lightbulb, StickyNote, UserRound } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, Navigate, useSearchParams } from 'react-router-dom'
 import { apiRequest } from '../api/client'
@@ -64,7 +64,7 @@ export default function ProfilePage() {
     case 'library':
       return <LibraryPage />
     case 'analysis':
-      return <InsightsPage active={active}><InitialLiteraryDNA /><button type="button" className="button text" onClick={() => window.dispatchEvent(new Event('libria:start-welcome-guide'))}>Conocer LibrIAverse: iniciar gu?a</button></InsightsPage>
+      return <InsightsPage active={active}><InitialLiteraryDNA /><button type="button" className="button profile-guide-start" onClick={() => window.dispatchEvent(new Event('libria:start-welcome-guide'))}><Compass size={16} aria-hidden="true" />Conocer LibrIAverse: iniciar guía</button></InsightsPage>
     case 'activity':
       return <ProfileActivity userId={user.id} />
     default:

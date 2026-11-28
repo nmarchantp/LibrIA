@@ -36,7 +36,8 @@
 .reader-profile--panoramic .reader-profile-title-row { display:block; }
 .reader-profile--panoramic .reader-profile-name h1 { font-size:clamp(25px,2vw,34px); }
 .reader-profile-name-feather { margin-left:9px; color:var(--accent-text); vertical-align:middle; }
-.reader-profile-handle { display:block; margin-top:4px; color:var(--muted); font-size:12px; }
+/* Long generated usernames have no spaces; truncate instead of widening the page on phones. */
+.reader-profile-handle { display:block; max-width:100%; margin-top:4px; overflow:hidden; color:var(--muted); font-size:12px; white-space:nowrap; text-overflow:ellipsis; }
 .reader-profile--panoramic .reader-profile-name > p { font-style:italic; font-family:Georgia,serif; margin:8px 0; }
 .reader-profile--panoramic .profile-community-header { max-width:none; padding-top:0; display:flex; align-items:center; justify-content:space-between; gap:20px; }
 .reader-profile--panoramic .profile-community-counters { flex-wrap:nowrap; gap:8px; }
@@ -61,8 +62,9 @@
 .reader-profile--panoramic .reader-story .reader-story-decoration-slot { width:33%; height:100%; object-fit:contain; object-position:right bottom; right:12px; bottom:0; }
 .reader-profile--panoramic .reader-story.reader-story-no-image { padding-right:22px; }
 @media(min-width:701px) {
-  :root[data-theme] .social-shell[data-interior-style] .reader-profile--panoramic .reader-profile-cover--panoramic { background:var(--paper); min-height:360px; }
-  :root[data-theme] .social-shell[data-interior-style] .reader-profile--panoramic .reader-profile-cover--panoramic img { position:absolute; inset:0 0 0 auto; width:100%; max-width:100%; height:100%; object-fit:contain; object-position:var(--banner-position,right center); }
+  :root[data-theme] .social-shell[data-interior-style] .reader-profile--panoramic .reader-profile-cover--panoramic { background:var(--paper); min-height:360px; overflow:hidden; }
+  /* The image keeps the full height, anchored right; its own left edge fades out so no hard line shows behind the counters. */
+  :root[data-theme] .social-shell[data-interior-style] .reader-profile--panoramic .reader-profile-cover--panoramic img { position:absolute; inset:0 0 0 auto; width:auto; max-width:none; height:100%; object-fit:cover; object-position:var(--banner-position,right center); mask-image:linear-gradient(90deg,transparent 0%,rgb(0 0 0 / 45%) 18%,#000 38%); }
 }
 @media(max-width:1050px) {
   .reader-profile--panoramic .reader-profile-identity { grid-template-columns:150px minmax(0,1fr); gap:16px 22px; }
