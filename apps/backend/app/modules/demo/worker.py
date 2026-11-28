@@ -162,7 +162,7 @@ async def independent_reading(api, books, actor, sequence, rng):
     finish_at = (total * rng.uniform(.55, .85)) if total else rng.randint(70, 160)
     if (total is not None and total <= 1) or (page > 0 and (page >= finish_at or (total is not None and page >= total - 1))):
         result = await api.request(actor, 'POST', '/readings/events', {**payload, 'event': 'finish',
-            'reading_id': state['reading_id'], 'reflection': {'sentiment': rng.choice(['positivo', 'mixto']),
+            'reading_id': state['reading_id'], 'page_count': total, 'reflection': {'sentiment': rng.choice(['positivo', 'mixto']),
                 'aspects': rng.sample(['personajes', 'historia', 'estilo', 'ritmo'], 2),
                 'emotions': [rng.choice(['asombro', 'esperanza', 'nostalgia', 'tension'])],
                 'reflection': rng.choice(['Me quedo pensando en las decisiones de sus personajes.',
@@ -175,7 +175,7 @@ async def independent_reading(api, books, actor, sequence, rng):
     if next_page <= page:
         return
     return await api.request(actor, 'POST', '/readings/events', {**payload, 'event': 'progress',
-        'reading_id': state['reading_id'], 'current_page': next_page}, sequence=sequence)
+        'reading_id': state['reading_id'], 'page_count': total, 'current_page': next_page}, sequence=sequence)
 
 
 PUBLICATION_TEXTS = {

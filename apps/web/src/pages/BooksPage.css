@@ -1,6 +1,8 @@
 /* Búsqueda de libros: solo usa variables de theme/themes.css para respetar cada tema. */
 .books-search-page { max-width:960px; }
-.books-header { display:grid; justify-items:start; text-align:left; }
+/* Themes draw the header as a card, so its separation from the search panel must live outside it. */
+.books-header { display:grid; justify-items:start; text-align:left; margin-bottom:18px; }
+.books-header .books-lead { margin-bottom:0; }
 .books-kicker { display:inline-flex; align-items:center; gap:6px; padding:4px 11px; border:1px solid color-mix(in srgb,var(--primary) 30%,transparent); border-radius:999px; background:var(--soft); color:var(--accent-text); font-size:10px; font-weight:700; letter-spacing:.12em; text-transform:uppercase; }
 .books-title { margin:12px 0 6px; color:var(--ink); font:clamp(32px,4vw,44px)/1.1 'DM Serif Display',serif; letter-spacing:-.01em; }
 .books-kicker svg { width:13px; height:13px; }

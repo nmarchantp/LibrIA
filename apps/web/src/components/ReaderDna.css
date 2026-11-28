@@ -123,8 +123,11 @@ a.dna-book:hover { border-color:var(--primary); transform:translateY(-1px); }
 .dna-spinner { animation:dna-spin 1s linear infinite; }
 @keyframes dna-spin { to { transform:rotate(360deg); } }
 @media(prefers-reduced-motion:reduce) { .dna-link-button svg, .dna-book { transition:none; } .dna-spinner { animation:none; } }
-.dna-essence-narrative p { line-height: 1.85; white-space: pre-wrap; overflow-wrap: anywhere; }
+/* Give the level badge breathing room from the heading divider above and the narrative below. */
+.dna-essence > .dna-badge { margin: 16px 0 12px; }
+.dna-essence-narrative p { margin: 0; line-height: 1.85; white-space: pre-wrap; overflow-wrap: anywhere; }
 .dna-essence-narrative p + p { margin-top: 16px; }
+.dna-essence-book { font-style: italic; font-weight: 600; color: var(--accent-text); }
 .dna-essence .dna-tags { margin-top: 18px; }
 .dna-evolution > p { line-height: 1.8; }
 .dna-evolution-patterns { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,220px),1fr)); gap: 20px; margin-block: 18px; }

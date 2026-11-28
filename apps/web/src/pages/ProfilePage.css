@@ -95,3 +95,7 @@
 .profile-preview-link:focus-visible { outline:2px solid var(--accent-text); outline-offset:3px; }
 .profile-preview-banner { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; margin-bottom:20px; }
 .profile-preview-banner p { display:flex; align-items:center; gap:8px; margin:0; }
+/* Secondary entry point to the welcome guide: a compact, centered outlined pill. */
+.profile-guide-start.button { justify-self:center; align-self:center; margin-inline:auto; width:fit-content; min-height:38px; padding:0 16px; gap:8px; border:1px solid color-mix(in srgb,var(--accent-text) 35%,transparent); border-radius:999px; background:color-mix(in srgb,var(--accent-text) 8%,var(--surface)); color:var(--accent-text); font-size:13px; box-shadow:none; }
+.profile-guide-start.button:hover { border-color:var(--accent-text); background:color-mix(in srgb,var(--accent-text) 14%,var(--surface)); }
+.profile-guide-start.button:focus-visible { outline:2px solid var(--accent-text); outline-offset:3px; }

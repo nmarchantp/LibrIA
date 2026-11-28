@@ -202,7 +202,7 @@ function GeminiProfile({ intro, data, analysis, content, working, failed, messag
     <StatusBar data={data} analysis={analysis} content={null} working={working} failed={failed} message={message} error={error} onRefresh={onRefresh} />
     {notice && <p className="dna-notice" role="status">{notice}</p>}
     {working && <p className="dna-muted">Mientras se procesa la actualización, puedes consultar la última versión válida.</p>}
-    <ReaderEssence essence={content.reader_essence} />
+    <ReaderEssence essence={content.reader_essence} evidence={data?.evidence || []} />
     <h3>Las dimensiones de tu ADN</h3>
     <DnaProfileSections content={content} />
     <ReaderDnaEvolution content={content} currentId={data.dna_version_id} currentAnalysisId={analysis.id} history={history} busy={historyBusy} onLoad={onLoadHistory} />
