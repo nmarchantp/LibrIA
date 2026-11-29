@@ -36,8 +36,6 @@
 .reader-profile--panoramic .reader-profile-title-row { display:block; }
 .reader-profile--panoramic .reader-profile-name h1 { font-size:clamp(25px,2vw,34px); }
 .reader-profile-name-feather { margin-left:9px; color:var(--accent-text); vertical-align:middle; }
-/* Long generated usernames have no spaces; truncate instead of widening the page on phones. */
-.reader-profile-handle { display:block; max-width:100%; margin-top:4px; overflow:hidden; color:var(--muted); font-size:12px; white-space:nowrap; text-overflow:ellipsis; }
 .reader-profile--panoramic .reader-profile-name > p { font-style:italic; font-family:Georgia,serif; margin:8px 0; }
 .reader-profile--panoramic .profile-community-header { max-width:none; padding-top:0; display:flex; align-items:center; justify-content:space-between; gap:20px; }
 .reader-profile--panoramic .profile-community-counters { flex-wrap:nowrap; gap:8px; }
