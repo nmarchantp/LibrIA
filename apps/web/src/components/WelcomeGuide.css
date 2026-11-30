@@ -1,10 +1,16 @@
-.welcome-guide { position: sticky; top: 76px; z-index: 30; display: flex; align-items: center; gap: 24px; padding: 16px 20px; margin-bottom: 20px; border: 1px solid var(--primary, #9563c5); border-radius: 18px; background: var(--surface, #f7f1fc); color: var(--ink, #332743); box-shadow: 0 8px 24px #20102d26; }
+/* Compact sticky banner: it stays on screen while scrolling, so it should take as little height as possible. */
+.welcome-guide { position: sticky; top: 76px; z-index: 30; display: flex; align-items: center; gap: 18px; padding: 10px 16px; margin-bottom: 14px; border: 1px solid var(--primary, #9563c5); border-radius: 14px; background: var(--surface, #f7f1fc); color: var(--ink, #332743); box-shadow: 0 6px 18px #20102d26; }
+/* The guide mounts outside the page container, so it mirrors that container's gutters to line up with the content. */
+.social-main > .welcome-guide { box-sizing: border-box; width: min(var(--main-max-width, 1520px), calc(100% - 2 * var(--main-gutter, 20px))); margin-inline: auto; }
+@media (min-width: 1000px) {
+  .social-shell .social-page-column .social-main > .welcome-guide { width: calc(100% - var(--content-left-gutter, 28px) - var(--main-gutter, 20px)); margin-left: var(--content-left-gutter, 28px); margin-right: var(--main-gutter, 20px); }
+}
 .welcome-guide-copy { flex: 1; min-width: 0; }
-.welcome-guide-kicker { color: var(--primary, #78449f); font-size: .75rem; }
-.welcome-guide h2 { margin: 4px 0 6px; font-size: 1.1rem; }
-.welcome-guide p { margin: 0; line-height: 1.5; font-size: .85rem; }
-.welcome-guide .welcome-guide-summary { margin-top: 8px; font-size: .78rem; }
-.welcome-guide-actions { display: flex; flex-direction: column; gap: 6px; align-items: stretch; }
-.welcome-guide-actions .button { white-space: normal; text-align: center; }
-[data-welcome-focus="true"] { outline: 3px solid var(--primary, #9563c5); outline-offset: 5px; scroll-margin-top: 260px; }
-@media (max-width: 700px) { .welcome-guide { position: relative; top: auto; flex-direction: column; align-items: stretch; gap: 12px; padding: 14px; } .welcome-guide-actions { flex-direction: row; flex-wrap: wrap; } .welcome-guide-actions .primary { flex: 1; } }
+.welcome-guide-kicker { color: var(--primary, #78449f); font-size: .7rem; }
+.welcome-guide h2 { margin: 2px 0 3px; font-size: .98rem; }
+.welcome-guide p { margin: 0; line-height: 1.4; font-size: .8rem; }
+.welcome-guide .welcome-guide-summary { margin-top: 3px; font-size: .72rem; color: var(--muted, #655972); }
+.welcome-guide-actions { display: flex; flex-direction: row; gap: 4px; align-items: center; flex-shrink: 0; }
+.welcome-guide .welcome-guide-actions .button { min-height: 36px; padding: 0 14px; font-size: .82rem; white-space: nowrap; text-align: center; }
+[data-welcome-focus="true"] { outline: 3px solid var(--primary, #9563c5); outline-offset: 5px; scroll-margin-top: 200px; }
+@media (max-width: 700px) { .welcome-guide { position: relative; top: auto; flex-direction: column; align-items: stretch; gap: 10px; padding: 12px; } .welcome-guide-actions { flex-wrap: wrap; } .welcome-guide-actions .primary { flex: 1; } }

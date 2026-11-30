@@ -24,7 +24,9 @@
 .agenda-month-navigation input::-webkit-calendar-picker-indicator { position:absolute; inset:0; width:100%; height:100%; cursor:pointer; }
 .agenda-calendar-week { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); padding:0 14px; border-bottom:1px solid var(--line); }
 .agenda-calendar-week span { padding:12px 0; text-align:center; font-size:12px; font-weight:600; color:var(--accent-text); }
-.agenda-calendar-days { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); padding:0 14px 14px; }
+/* The weeks share whatever height the card has, so no empty band appears under the month. */
+.agenda-calendar { display:flex; flex-direction:column; }
+.agenda-calendar-days { flex:1; display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); grid-auto-rows:minmax(49px,1fr); padding:0 14px 14px; }
 .agenda-calendar-days button { position:relative; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; min-width:0; min-height:49px; padding:4px 0; border:0; border-right:1px solid var(--line); border-bottom:1px solid var(--line); background:transparent; color:var(--ink); font:500 15px 'DM Sans',sans-serif; cursor:pointer; }
 .agenda-calendar-days button:nth-child(7n) { border-right:0; }
 .agenda-calendar-days button.is-adjacent { color:var(--muted); opacity:.6; }
@@ -105,3 +107,15 @@
 @container agenda (max-width:1000px) { .agenda-month-layout { grid-template-columns:minmax(0,1fr); } .agenda-month-layout .agenda-calendar { max-width:none; } .agenda-event.is-detail .agenda-event-image { min-height:220px; } .agenda-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } .agenda-upcoming .mural-carousel-track { --mural-card-width:calc((100% - var(--mural-card-gap))/2); } }
 @container agenda (max-width:620px) { .agenda-header h1 { font-size:34px; } .agenda-toolbar { align-items:stretch; flex-wrap:wrap; gap:12px; } .agenda-views { flex:1 1 100%; } .agenda-create { margin-left:auto; } .agenda-upcoming .mural-carousel-track { --mural-card-width:100%; } .agenda-month-navigation { padding-inline:12px; } .agenda-month-navigation label { font-size:22px; } .agenda-calendar-days,.agenda-calendar-week { padding-inline:8px; } .agenda-calendar-week span { font-size:11px; } .agenda-calendar-days button { min-height:44px; font-size:14px; } .agenda-event.is-detail { grid-template-columns:90px minmax(0,1fr); padding:16px 14px; gap:12px; } .agenda-event.is-detail .agenda-event-image { min-height:155px; } .agenda-event.is-detail h2 { font-size:23px; } .agenda-selected-date { padding-inline:14px; } .agenda-grid { grid-template-columns:minmax(0,1fr); } .agenda-views button { font-size:12px; padding-inline:8px; gap:5px; } .agenda-list .agenda-event { grid-template-columns:44px 64px minmax(0,1fr); gap:10px; padding:12px; } .agenda-list .agenda-event .event-date { width:44px; } .agenda-upcoming .mural-category-heading { gap:8px; } .agenda-upcoming .mural-category-heading h2 { font-size:23px; } }
 @container agenda (max-width:350px) { .agenda-header h1 { font-size:29px; } .agenda-event.is-detail { grid-template-columns:72px minmax(0,1fr); gap:10px; } .agenda-event.is-detail .agenda-event-image { min-height:130px; } .agenda-event.is-detail h2 { font-size:21px; } .agenda-list .agenda-event { grid-template-columns:44px minmax(0,1fr); } .agenda-list .agenda-event-image { height:110px; } .agenda-list .agenda-event-copy { grid-column:1/-1; } }
+/* Side by side, both cards keep one fixed height whichever day is selected
+   (one event, several events with tabs, a long title, or none), so the layout never jumps.
+   The height fits the fullest case: tabs + two-line title + all metadata + clamped description. */
+@container agenda (min-width:1001px) {
+  .agenda-month-layout > .agenda-calendar,
+  .agenda-month-layout > .agenda-detail { height:510px; }
+  .agenda-month-layout > .agenda-detail { overflow:hidden; }
+  .agenda-month-layout .agenda-day-options { flex-shrink:0; }
+  .agenda-month-layout .agenda-event.is-detail { min-height:0; overflow:hidden; }
+  /* The cover fills the remaining height instead of imposing its own. */
+  .agenda-month-layout .agenda-event.is-detail .agenda-event-image { min-height:0; }
+}

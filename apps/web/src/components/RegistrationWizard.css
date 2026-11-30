@@ -133,9 +133,10 @@
 .register-page .register-card.registration-wizard--spread { width: min(1120px, 100%); max-width: 1120px; padding: 0; gap: 0; border: 0; background: transparent; box-shadow: none; overflow: visible; }
 .registration-wizard--spread > .registration-progress,
 .registration-wizard--spread > #registration-heading { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.registration-wizard--spread .registration-track { display: grid; grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr); gap: 24px; align-items: start; }
+/* Panels grow with their content (never overflow) and stretch to match each other's height. */
+.registration-wizard--spread .registration-track { display: grid; grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr); gap: 24px; align-items: stretch; }
 .registration-wizard--spread .registration-viewport { overflow: visible; transition: none; }
-.registration-wizard--spread .registration-panel { display: flex; flex-direction: column; height: 708px; min-height: 708px; padding: 24px 30px; border: 1px solid #d6b9e9; border-radius: 24px; background: #f6edfffa; box-shadow: 0 18px 60px #150a2944; opacity: 1; }
+.registration-wizard--spread .registration-panel { display: flex; flex-direction: column; min-height: 708px; padding: 24px 30px; border: 1px solid #d6b9e9; border-radius: 24px; background: #f6edfffa; box-shadow: 0 18px 60px #150a2944; opacity: 1; }
 .registration-wizard--spread .registration-panel > * { flex-shrink: 0; }
 .registration-wizard--spread[data-step="5"] .registration-panel > p { margin-block: 6px; }
 .registration-wizard--spread[data-step="5"] .registration-books { margin-top: 8px; gap: 6px; }
@@ -218,6 +219,10 @@
 .registration-card-actions { margin-top: auto; padding-top: 16px; }
 .registration-card-actions .registration-actions { padding-top: 0; }
 .registration-card-actions .registration-actions .primary { flex: 1; background: linear-gradient(110deg, #a249bc, #603496); color: #fff; }
+/* Keep the registration's lilac palette on hover instead of the global theme's hover color. */
+.registration-wizard .registration-actions .button.primary:hover:not(:disabled) { background: linear-gradient(110deg, #b25fcb, #6f3fa8); color: #fff; }
+.registration-wizard .registration-actions .button:not(.primary) { border: 1px solid #d6b9e9; background: #ece0f8; color: #563978; }
+.registration-wizard .registration-actions .button:not(.primary):hover:not(:disabled) { border-color: #a98bcb; background: #e2d1f4; }
 .registration-wizard--spread .registration-choices { gap: 7px; }
 .registration-wizard--spread .registration-choices button { padding: 8px 10px; border-radius: 15px; font-size: .84rem; }
 .registration-wizard--spread > .button.text { justify-self: center; margin-top: 8px; color: #fff4db; }
