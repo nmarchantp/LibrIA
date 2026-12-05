@@ -56,10 +56,12 @@ def retry_after(response):
             return None
 
 
-def google_request(path="", query=None, *, start_index=0, pages=1):
+def google_request(path="", query=None, *, start_index=0, pages=1, language="es"):
     params = {"projection": "full"}
     if query is not None:
-        params.update(q=query, maxResults=40, langRestrict="es")
+        params.update(q=query, maxResults=40)
+        if language:
+            params["langRestrict"] = language
     key = get_settings().google_books_api_key
     if key:
         params["key"] = key

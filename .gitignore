@@ -17,6 +17,7 @@ npm-debug.log*
 
 # Docker y configuración local
 .env
+.env.server
 .env.backup*
 **/.env.backup*
 /backups/
@@ -43,3 +44,16 @@ temp/
 
 # Unoptimized source renders for theme authoring; optimized WebP files live in public.
 /artifacts/theme-generation/originals/
+
+# Archivos locales del servidor
+/*.zip
+/.tmp-chrome-onboarding/
+/PTY4614-801V/
+.env.*
+!.env.example
+!.env.*.example
+*.pem
+*.key
+*.sqlite
+*.sqlite3
+*.db

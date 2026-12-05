@@ -17,6 +17,7 @@ function saveProgress(data) {
 }
 
 export const onboardingService = {
+  searchBooks: (query, options = {}, startIndex = 0) => accountRequest(`/profiles/me/onboarding/books?q=${encodeURIComponent(query)}&start_index=${startIndex}`, options),
   get: () => accountRequest('/profiles/me/onboarding'),
   syncFavorites: () => accountRequest('/profiles/me/onboarding/library', { method: 'POST' }),
   guide: (step, book_ref) => accountRequest('/profiles/me/onboarding/guide', { method: 'PATCH', body: JSON.stringify({ step, ...(book_ref ? { book_ref } : {}) }) }),

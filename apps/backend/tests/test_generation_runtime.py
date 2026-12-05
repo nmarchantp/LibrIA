@@ -8,6 +8,46 @@ from app.modules.analytics import insights_router
 
 
 class GenerationRuntimeTest(unittest.TestCase):
+    def production_free_settings(self, **overrides):
+        values = dict(app_env='production', jwt_secret='test-only-secret-' * 4,
+                      frontend_origins='https://libriaverse.cl', session_cookie_secure=True,
+                      gemini_worker_enabled=True, gemini_free_service_enabled=True,
+                      gemini_paid_service_confirmed=False, gemini_api_key='fake-test-key')
+        values.update(overrides)
+        return Settings(_env_file=None, **values)
+
+    def test_production_free_service_without_paid_confirmation(self):
+        settings = self.production_free_settings()
+        self.assertTrue(generation_runtime(settings)['generation_enabled'])
+        self.assertFalse(settings.gemini_paid_service_confirmed)
+        self.assertFalse(settings.gemini_free_test_mode)
+        from app.modules.users.onboarding import direct_generation_available
+        self.assertTrue(direct_generation_available(settings))
+        self.assertFalse(direct_generation_available(self.production_free_settings(gemini_api_key='')))
+
+    def test_free_service_still_requires_worker_and_production_security(self):
+        self.assertFalse(generation_runtime(self.production_free_settings(gemini_worker_enabled=False))['generation_enabled'])
+        self.assertFalse(generation_runtime(self.production_free_settings(gemini_free_service_enabled=False))['generation_enabled'])
+        for override in ({'jwt_secret':'short'}, {'session_cookie_secure':False}, {'gemini_free_test_mode':True}):
+            with self.subTest(override=override), self.assertRaises(ValueError):
+                self.production_free_settings(**override)
+
+    def test_production_free_worker_entrypoint_can_process_without_paid_confirmation(self):
+        import runpy
+        settings = self.production_free_settings()
+        with patch('app.core.config.get_settings', return_value=settings), \
+             patch('app.modules.analytics.gemini_worker.process_one') as process, \
+             patch('sys.argv', ['run_gemini_worker', '--once']):
+            runpy.run_module('scripts.run_gemini_worker', run_name='__main__')
+        process.assert_called_once_with(settings=settings)
+
+    def test_production_free_job_passes_gate_without_calling_provider(self):
+        from app.modules.analytics.gemini_worker import process_one
+        factory = MagicMock(side_effect=LookupError('reached database'))
+        with self.assertRaisesRegex(LookupError, 'reached database'):
+            process_one(settings=self.production_free_settings(), session_factory=factory)
+        factory.assert_called_once()
+
     def test_disabled_is_reported_without_activating_service(self):
         result = generation_runtime(Settings(_env_file=None))
         self.assertFalse(result['generation_enabled'])

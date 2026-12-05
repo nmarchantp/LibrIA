@@ -51,7 +51,7 @@
   :is(.catalog-result-card,.reader-book-card,.reader-personal-card,.recommendation-card,.agenda-event,.analysis-card,.account-personal-info,.role-panel,.google-account-panel,.account-management > section,.feed-card,.mural-activity-card,.bulletin-card,.aside-reading) { background:linear-gradient(145deg,#FFFCFE,#FFF1F8); border-color:var(--panel-border); box-shadow:0 5px 15px rgb(173 40 105 / 8%); }
   :is(.agenda-calendar,.agenda-detail,.reader-profile-stat,.navigation-tools-menu,.admin-list,.admin-detail,.accounts-directory,.account-detail) { background:var(--surface); border-color:var(--panel-border); }
   :is(.books-header,.agenda-header,.catalog-header,.admin-header,.etl-heading) { padding:24px; border:1px solid var(--panel-border); border-radius:18px; background:radial-gradient(ellipse at 100% 0,rgb(238 189 229 / 35%),transparent 65%),linear-gradient(145deg,#FFFAFD,#FBE4F2); }
-  .reader-profile-cover { aspect-ratio:1386 / 262; background:var(--cotton-landscape) center/cover no-repeat; }
+  .reader-profile-cover:not(.reader-profile-cover--panoramic) { aspect-ratio:1386 / 262; background:var(--cotton-landscape) center/cover no-repeat; }
   .reader-profile-cover img { opacity:0; }
 }
 :root[data-theme="rosa-antiguo"] :is(.reader-profile-modal[open],.content-management-dialog[open]) {
@@ -96,7 +96,7 @@
     .sidebar-navigation { background:linear-gradient(#FFF7FC,#FDE5F3); }
     .social-sidebar .social-nav a.active { box-shadow:inset 0 2px var(--primary); }
     :is(.books-header,.agenda-header,.catalog-header,.admin-header,.etl-heading) { padding:18px; }
-    .reader-profile-cover { aspect-ratio:1386 / 262; }
+    .reader-profile-cover:not(.reader-profile-cover--panoramic) { aspect-ratio:1386 / 262; }
   }
   :root[data-theme="rosa-antiguo"] .social-shell[data-interior-style="literary"][data-mural="true"] {
     .mural-heading { min-height:270px; padding:24px 0 28px; }

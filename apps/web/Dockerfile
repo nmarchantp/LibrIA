@@ -24,6 +24,10 @@ RUN npm run build
 FROM nginx:1.29-alpine AS production
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /app/dist /usr/share/nginx/html
+# ZIP uploads can preserve owner-only permissions. Nginx workers must be able
+# to read the published static files, including images copied from public/.
+RUN find /usr/share/nginx/html -type d -exec chmod 755 {} + \
+    && find /usr/share/nginx/html -type f -exec chmod 644 {} +
 EXPOSE 80
 # Docker marca el contenedor como no saludable si Nginx deja de responder.
 HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
