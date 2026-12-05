@@ -2,10 +2,45 @@
 from sqlalchemy import select
 
 from app.modules.books.canonical import resolve_canonical_work
-from app.modules.books.models import CatalogSource, Edition, Work, WorkAuthor, Author
+from app.modules.books.models import CatalogSource, Edition, EditionCover, Work, WorkAuthor, Author
 from app.modules.books.catalog_models import WorkReference
 from app.modules.library.models import LibraryEntry, Reading, ReadingEvent
 from app.modules.library.schemas import ReadingState
+
+
+def with_current_cover(db, reading, payload, *, fallback_id=None):
+    """Render persisted covers even for editions without an external snapshot.
+
+    Copy the snapshot before overlaying display data; reading identity, edition
+    selection and progress remain untouched. Editionless readings may display a
+    cover from their canonical work without acquiring that edition's metadata.
+    """
+    volume = dict(payload or {})
+    info = dict(volume.get('volumeInfo') or {})
+    if not payload:
+        work = db.get(Work, reading.work_id)
+        edition = db.get(Edition, reading.edition_id) if reading.edition_id else None
+        volume['id'] = fallback_id or str(reading.work_id)
+        info = {'title': edition.title if edition else work.title,
+                'authors': list(db.scalars(select(Author.name).join(WorkAuthor, WorkAuthor.author_id == Author.id)
+                                          .where(WorkAuthor.work_id == reading.work_id)))}
+    if reading.edition_id:
+        editions = [db.get(Edition, reading.edition_id)]
+    else:
+        from app.modules.books.canonical import canonical_members
+        work_ids = canonical_members(db, reading.work_id)
+        editions = list(db.scalars(select(Edition).where(Edition.work_id.in_(work_ids))
+                                  .order_by(Edition.created_at, Edition.id)))
+    for edition in editions:
+        if edition is None:
+            continue
+        binary = db.scalar(select(EditionCover.edition_id).where(EditionCover.edition_id == edition.id))
+        cover = f'/api/books/editions/{edition.id}/cover' if binary else (edition.cover_url or '').strip()
+        if cover:
+            info['imageLinks'] = {'thumbnail': cover}
+            break
+    volume['volumeInfo'] = info
+    return volume
 
 
 def reading_state(db, reading):
@@ -29,11 +64,7 @@ def reading_state(db, reading):
                   "externalId": ("openlibrary:" if source and source.provider == "open-library" else "") + source.external_id if source else str(reading.work_id),
                   "catalogOrigin": "libria", "sourceProvider": source.provider if source else "libria",
                   "catalogFlow": "discovery-v1", "externalAliases": aliases + [str(root)]}}
-    if edition is None:
-        cover = db.scalar(select(Edition.cover_url).where(Edition.work_id == work.id, Edition.cover_url.is_not(None))
-                          .order_by(Edition.created_at, Edition.id).limit(1))
-        if cover:
-            volume['volumeInfo']['imageLinks'] = {'thumbnail': cover}
+    volume = with_current_cover(db, reading, volume)
     return ReadingState(reading_id=reading.id, work_id=reading.work_id, edition_id=reading.edition_id,
         book_ref=str(reading.work_id), book_title=edition.title if edition else work.title, status=reading.status, current_page=reading.current_page,
         edition_optional=get_settings().catalog_editionless_enabled,

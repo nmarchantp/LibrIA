@@ -25,6 +25,7 @@ router = APIRouter(prefix="/readings", tags=["readings"])
 @router.get("/me", response_model=list[ReadingState])
 def my_readings(user: Annotated[User, Depends(get_current_user)],
                 db: Annotated[Session, Depends(get_db)]) -> list[ReadingState]:
+    from app.modules.books.library_view import with_current_cover
     if get_settings().catalog_discovery_enabled:
         from app.modules.books.library_view import library_states
         return library_states(db, user.id)
@@ -39,7 +40,7 @@ def my_readings(user: Annotated[User, Depends(get_current_user)],
         if book_ref not in latest:
             latest[book_ref] = ReadingState(reading_id=reading.id, work_id=reading.work_id, edition_id=reading.edition_id, book_ref=book_ref, book_title=book_title, status=reading.status,
                                             reflection=db.scalar(select(ReadingEvent.reflection).where(ReadingEvent.reading_id == reading.id, ReadingEvent.kind == "finish")),
-                                            catalog_volume=db.scalar(select(CatalogSource.payload).where(CatalogSource.edition_id == reading.edition_id, CatalogSource.provider.in_(["google-books", "open-library"])).order_by(CatalogSource.provider).limit(1)),
+                                            catalog_volume=with_current_cover(db, reading, db.scalar(select(CatalogSource.payload).where(CatalogSource.edition_id == reading.edition_id, CatalogSource.provider.in_(["google-books", "open-library"])).order_by(CatalogSource.provider).limit(1)), fallback_id=book_ref),
                                             current_page=reading.current_page,
                                             total_pages=reading.total_pages or (db.get(Edition, reading.edition_id).page_count if reading.status == "pending" else None),
                                             progress_percent=round(reading.current_page * 100 / reading.total_pages) if reading.total_pages else 0,

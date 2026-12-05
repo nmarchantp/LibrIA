@@ -1,7 +1,7 @@
 """Administrator inventory, editorial corrections and reversible work grouping."""
 from dataclasses import asdict
 import uuid
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field
@@ -17,6 +17,46 @@ from app.modules.users.models import User
 from app.modules.users.roles_router import get_admin
 
 router = APIRouter(prefix="/admin/catalog", tags=["catalog-administration"])
+
+
+class CoverSelection(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    volume_id: str = Field(pattern=r'^[A-Za-z0-9_-]{1,200}$')
+    provider: Literal['google-books', 'open-library'] = 'google-books'
+
+
+@router.get('/covers/missing')
+def missing_covers(admin: Annotated[User, Depends(get_admin)], db: Annotated[Session, Depends(get_db)],
+                   offset: int = Query(0, ge=0), limit: int = Query(20, ge=1, le=50)):
+    from app.modules.books.maintenance import require_maintenance
+    from app.modules.books.cover_search import missing_editions
+    require_maintenance(db, admin.id)
+    return missing_editions(db, offset, limit)
+
+
+@router.post('/covers/scan-next')
+def next_cover(admin: Annotated[User, Depends(get_admin)], db: Annotated[Session, Depends(get_db)]):
+    from app.modules.books.maintenance import require_maintenance
+    from app.modules.books.cover_search import scan_next
+    require_maintenance(db, admin.id)
+    return scan_next(db, admin.id)
+
+
+@router.post('/covers/{edition_id}/search')
+def search_cover(edition_id: uuid.UUID, admin: Annotated[User, Depends(get_admin)], db: Annotated[Session, Depends(get_db)]):
+    from app.modules.books.maintenance import require_maintenance
+    from app.modules.books.cover_search import search_edition
+    require_maintenance(db, admin.id)
+    return search_edition(db, edition_id)
+
+
+@router.post('/covers/{edition_id}/apply')
+def select_cover(edition_id: uuid.UUID, data: CoverSelection, admin: Annotated[User, Depends(get_admin)],
+                 db: Annotated[Session, Depends(get_db)]):
+    from app.modules.books.maintenance import require_maintenance
+    from app.modules.books.cover_search import apply_cover
+    require_maintenance(db, admin.id)
+    return apply_cover(db, admin.id, edition_id, data.volume_id, data.provider)
 
 
 @router.get('/inventory')

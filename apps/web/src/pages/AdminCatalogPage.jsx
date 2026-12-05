@@ -4,11 +4,12 @@ import { useAuth } from '../context/AuthContext'
 import { adminCatalogRequest } from '../services/adminCatalogService'
 import CatalogBookEditor from '../components/CatalogBookEditor'
 import CatalogGroupingPanel from '../components/CatalogGroupingPanel'
+import CatalogCoverSearch from '../components/CatalogCoverSearch'
 import './AdminCatalogPage.css'
 
 export default function AdminCatalogPage() {
   const { access } = useAuth()
-  const [tab, setTab] = useState('books')
+  const [tab, setTab] = useState(() => new URLSearchParams(window.location.search).get('tab') === 'covers' ? 'covers' : 'books')
   const [query, setQuery] = useState('')
   const [search, setSearch] = useState('')
   const [filter, setFilter] = useState('all')
@@ -49,7 +50,8 @@ export default function AdminCatalogPage() {
     <header className="catalog-header"><div><span className="catalog-eyebrow">Administración · LibrIAverse</span><h1>Mantenedor de libros</h1><p>Corrige las fichas del catálogo, administra sus ediciones y reúne los registros de una misma obra.</p></div>
       {canManage && <button className="catalog-primary" onClick={() => setEditor('new')}><Plus size={17} />Nuevo libro</button>}</header>
     <nav className="catalog-main-tabs" aria-label="Administración de libros"><button aria-current={tab === 'books' ? 'page' : undefined} onClick={() => setTab('books')}><BookOpen size={17} />Libros y ediciones</button>
-      <button aria-current={tab === 'grouping' ? 'page' : undefined} onClick={() => setTab('grouping')}><GitMerge size={17} />Agrupación e historial</button></nav>
+      <button aria-current={tab === 'grouping' ? 'page' : undefined} onClick={() => setTab('grouping')}><GitMerge size={17} />Agrupación e historial</button>
+      <button aria-current={tab === 'covers' ? 'page' : undefined} onClick={() => setTab('covers')}><Search size={17} />Buscar portadas</button></nav>
     {tab === 'books' && <>
       <div className="catalog-statistics"><article><BookOpen size={19} /><strong>{data?.stats.works ?? '—'}</strong><span>Obras en LibrIAverse</span></article><article><Layers3 size={19} /><strong>{data?.stats.editions ?? '—'}</strong><span>Ediciones registradas</span></article><article><GitMerge size={19} /><strong>{data?.stats.possible_duplicates ?? '—'}</strong><span>Obras con posibles duplicados</span></article></div>
       <section className="catalog-panel catalog-inventory" aria-label="Catálogo de libros" aria-busy={loading}>
@@ -71,6 +73,7 @@ export default function AdminCatalogPage() {
       </section>
     </>}
     {tab === 'grouping' && <CatalogGroupingPanel embedded key={grouping.map(work => work.id).join(':')} initialWorks={grouping} onComplete={() => { setRevision(value => value + 1); setSelected({}) }} />}
+    {tab === 'covers' && <CatalogCoverSearch canEdit={Boolean(canManage)} onSaved={() => setRevision(value => value + 1)} />}
     {editor && <CatalogBookEditor key={editor} workId={editor} canEdit={Boolean(canManage)} onClose={() => setEditor(null)} onSaved={() => setRevision(value => value + 1)} onGroup={group} />}
   </section>
 }
