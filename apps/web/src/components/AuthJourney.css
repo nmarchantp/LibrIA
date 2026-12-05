@@ -1,4 +1,15 @@
 .auth-journey { position:fixed; inset:0; z-index:10000; overflow:hidden; pointer-events:none; background:#231237; }
+.auth-journey-recovery { position:absolute; inset:0; background:#30203f url('/images/recovery-universe/guardian-cat-v1.png') center / cover no-repeat; transform-origin:84% 77%; }
+.auth-journey[data-scene="recovery"] .auth-journey-light { z-index:1; background:radial-gradient(ellipse at 84% 77%,#ffdba633,transparent 45%); animation:auth-portal-light 1100ms ease both; }
+.auth-journey[data-scene="recovery-exit"] .auth-journey-recovery { animation:auth-leave-guardian 260ms ease-out both; }
+@keyframes auth-leave-guardian { from { opacity:1; filter:blur(0); } to { opacity:0; filter:blur(12px); } }
+.auth-journey[data-scene="recovery"][data-phase="revealing"] { animation:auth-recovery-reveal 240ms ease both !important; }
+.auth-journey[data-scene="recovery-exit"][data-phase="revealing"] { animation:auth-recovery-reveal 120ms ease both !important; }
+.auth-journey[data-scene="recovery-exit"][data-phase="revealing"] .auth-journey-recovery { opacity:0; animation:none; }
+@keyframes auth-recovery-reveal { from { opacity:1; } to { opacity:0; } }
+.auth-journey[data-reduced="true"] .auth-journey-recovery { animation:none; transform:none; }
+@media(max-width:767px) { .auth-journey-recovery { background-position:78% center; transform-origin:78% 76%; } }
+@media(prefers-reduced-motion:reduce) { .auth-journey[data-reduced="true"]:is([data-scene="recovery"],[data-scene="recovery-exit"]) *, .auth-journey[data-reduced="true"]:is([data-scene="recovery"],[data-scene="recovery-exit"]) { animation:none !important; transform:none !important; } }
 .auth-journey-landscape,.auth-journey-library,.auth-journey-light { position:absolute; inset:0; pointer-events:none; }
 .auth-journey-landscape { background:#292535 url('/images/login-universe/fantasy-twilight-v3.jpg') center / cover no-repeat; }
 .auth-journey-library { background:#281a3b url('/images/login-universe/magic-library-v1.webp') center / cover no-repeat; opacity:0; }
@@ -55,3 +66,21 @@
 .auth-journey[data-reduced="false"][data-scene="exit"] .auth-journey-library { animation:auth-leave-interior 1100ms ease both !important; }
 @keyframes auth-leave-castle { from { transform:scale(2.5); filter:brightness(.65); } to { transform:scale(1); filter:brightness(1); } }
 @keyframes auth-leave-interior { 0% { opacity:1; } 70%,100% { opacity:0; } }
+
+/* Match the explicit animation toggle, as the other authentication scenes do. */
+.auth-journey[data-reduced="false"][data-scene="recovery-exit"][data-phase="playing"] .auth-journey-recovery { animation:auth-leave-guardian 260ms ease-out both !important; }
+.auth-journey[data-reduced="false"][data-scene="recovery"][data-phase="playing"] { animation:auth-scene-reveal 120ms ease both !important; }
+.auth-journey[data-reduced="false"][data-scene="recovery-exit"][data-phase="playing"] { animation:none !important; }
+
+/* Enter recovery through the SMALL CAT IN THE LOGIN LANDSCAPE, on the left. */
+.auth-journey[data-scene="recovery"] .auth-journey-landscape { transform-origin:var(--recovery-cat-x,12%) var(--recovery-cat-y,61%); }
+.auth-journey[data-scene="recovery"] .auth-journey-light { background:radial-gradient(ellipse at var(--recovery-cat-x,12%) var(--recovery-cat-y,61%),#ffe2b42b,transparent 36%); }
+.auth-journey[data-reduced="false"][data-scene="recovery"][data-phase="playing"] .auth-journey-landscape { animation:auth-approach-login-cat 950ms cubic-bezier(.22,.61,.36,1) both !important; }
+.auth-journey[data-reduced="false"][data-scene="recovery"][data-phase="revealing"] .auth-journey-landscape { transform:scale(2.6); animation:none !important; }
+@keyframes auth-approach-login-cat { from { transform:scale(1); } to { transform:scale(2.6); } }
+@media(max-width:767px) {
+  .auth-journey[data-scene="recovery"] .auth-journey-landscape { transform-origin:48% 61%; }
+  .auth-journey[data-reduced="false"][data-scene="recovery"][data-phase="playing"] .auth-journey-landscape { animation-name:auth-approach-login-cat-mobile !important; }
+  .auth-journey[data-reduced="false"][data-scene="recovery"][data-phase="revealing"] .auth-journey-landscape { background-position:left center; }
+}
+@keyframes auth-approach-login-cat-mobile { from { transform:scale(1); background-position:center; } to { transform:scale(2.6); background-position:left center; } }

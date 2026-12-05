@@ -37,6 +37,7 @@ export const environmentHelp = {
   PROJECTION_SCHEDULER_ENABLED: 'true habilita las tareas programadas de proyecciones cuando se ejecuta el proceso de programación. No inicia ese proceso desde la API.',
   GEMINI_WORKER_ENABLED: 'true habilita el procesamiento de trabajos de IA por el worker de Gemini. El proceso del worker debe ejecutarse por separado.',
   GEMINI_PAID_SERVICE_CONFIRMED: 'true declara que se confirmó el uso del servicio de pago de Gemini. Es un control local; no activa ni modifica la facturación en Google.',
+  GEMINI_FREE_SERVICE_ENABLED: 'Activa Gemini gratuito, tambien en produccion. Requiere clave y cuota disponible en Google; no declara facturacion habilitada.',
   GEMINI_FREE_TEST_MODE: 'true permite el modo de pruebas gratuito de Gemini, solo en development o test. No garantiza disponibilidad de cuota del proveedor.',
   AI_FREE_DAILY_TOKEN_POOL: 'Cantidad de tokens diarios usada para calcular la asignación local del modo gratuito (0 o más). No modifica las cuotas de Google.',
   AI_PROVIDER: 'Proveedor de inteligencia artificial. Actualmente el único valor admitido es gemini.',

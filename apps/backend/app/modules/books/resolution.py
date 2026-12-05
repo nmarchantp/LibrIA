@@ -100,7 +100,91 @@ def stored_publication(db, reference):
     return next((source for source in sources if source.provider == reference.provider), sources[0])
 
 
-def _assert_compatible(db, edition, evidence):
+def resolve_favorite_work(db, evidence):
+    """Reuse certain matches; isolate uncertain matches for later admin merging."""
+    try:
+        with db.begin_nested():
+            return _resolve_existing_favorite_work(db, evidence)
+    except (IncorporationConflict, BibliographicDataError) as error:
+        return _create_review_favorite(db, evidence, str(error))
+
+
+def _create_review_favorite(db, evidence, reason):
+    # Keep the conflicting original reference untouched. This local alias makes
+    # retries idempotent without claiming that a second work owns the same ID.
+    alias = f'onboarding:{evidence.reference.provider}:{evidence.reference.external_id}'
+    source = db.scalar(select(CatalogSource).where(CatalogSource.provider == 'libria-feed',
+                                                 CatalogSource.external_id == alias))
+    if source:
+        edition = db.get(Edition, source.edition_id)
+        identity = resolve_canonical_work(db, edition.work_id)
+        return db.get(Work, identity.canonical_work_id)
+    info = evidence.snapshot().get('volumeInfo') or {}
+    work = Work(title=evidence.title, identity_key=None, description=info.get('description') if isinstance(info.get('description'), str) else None,
+                categories=[value for value in info.get('categories', []) if isinstance(value, str)]
+                if isinstance(info.get('categories'), list) else [])
+    db.add(work)
+    db.flush()
+    for position, name in enumerate(evidence.authors, 1):
+        author = db.scalar(select(Author).where(func.lower(Author.name) == name.casefold()).order_by(Author.id))
+        if author is None:
+            author = Author(name=name)
+            db.add(author)
+            db.flush()
+        if db.get(WorkAuthor, (work.id, author.id)) is None:
+            db.add(WorkAuthor(work_id=work.id, author_id=author.id, position=position))
+    clauses = ([Edition.isbn10 == evidence.isbn10] if evidence.isbn10 else []) + ([Edition.isbn13 == evidence.isbn13] if evidence.isbn13 else [])
+    occupied_isbn = bool(clauses and db.scalar(select(Edition.id).where(or_(*clauses)).limit(1)))
+    images = info.get('imageLinks') if isinstance(info.get('imageLinks'), dict) else {}
+    edition = Edition(work_id=work.id, title=evidence.title, language=evidence.language or 'und',
+        isbn10=None if occupied_isbn else evidence.isbn10, isbn13=None if occupied_isbn else evidence.isbn13,
+        page_count=evidence.page_count, publisher_name=evidence.publisher, description=work.description,
+        publication_date=info.get('publishedDate'), format=info.get('printType'),
+        cover_url=images.get('thumbnail') or images.get('smallThumbnail'))
+    db.add(edition)
+    db.flush()
+    snapshot = evidence.snapshot()
+    snapshot['libriaOnboardingReview'] = {'reason': reason, 'reference': evidence.reference.as_dict(),
+                                        'isbn_preserved_in_snapshot': occupied_isbn}
+    db.add(CatalogSource(edition_id=edition.id, provider='libria-feed', external_id=alias,
+        fetched_at=evidence.fetched_at, validation_status='validated',
+        consolidation_status='pending_review_conflict', detail_complete=True, payload=snapshot))
+    db.flush()
+    return work
+
+
+def _resolve_existing_favorite_work(db, evidence):
+    """Select a work without reimporting an already catalogued publication.
+
+    As with public library incorporation, a validated persisted reference is
+    sufficient to reuse the catalogue version. Live pagination, publisher and
+    provider title presentation must not overwrite that version.
+    Caller owns catalog locks and the outer transaction.
+    """
+    publication = _binding(db, evidence.reference)
+    source = stored_publication(db, evidence.reference)
+    if source:
+        edition = db.get(Edition, source.edition_id)
+        if edition is None:
+            raise IncorporationConflict('Stored publication edition is missing')
+        identity = resolve_canonical_work(db, edition.work_id)
+        if publication and resolve_canonical_work(db, publication.work_id).canonical_work_id != identity.canonical_work_id:
+            raise IncorporationConflict('Stored publication and reference identify different works')
+        work = db.get(Work, identity.canonical_work_id)
+        if work is None:
+            raise IncorporationConflict('Stored publication work is missing')
+        return work
+    from app.modules.books.catalog_identity import matching_work
+    matched = matching_work(db, evidence.title, evidence.authors, reject_ambiguous=True)
+    if matched:
+        if publication and resolve_canonical_work(db, publication.work_id).canonical_work_id != matched.id:
+            raise IncorporationConflict('Publication reference contradicts matched work')
+        return matched
+    work, *_ = _external_resolution(db, evidence, [], True, allow_page_count_difference=True)
+    return work
+
+
+def _assert_compatible(db, edition, evidence, *, allow_page_count_difference=False):
     """Negative checks only: metadata agreement is never positive work identity."""
     old_ten, old_thirteen = normalize_isbns([v for v in (edition.isbn10, edition.isbn13) if v])
     if old_thirteen and evidence.isbn13 and old_thirteen != evidence.isbn13:
@@ -116,7 +200,7 @@ def _assert_compatible(db, edition, evidence):
     for old, incoming in ((edition.language, evidence.language), (edition.publisher_name, evidence.publisher)):
         if old and incoming and old != "und" and old.casefold().strip() != incoming.casefold().strip():
             raise IncorporationConflict("Publication language or publisher contradicts stored edition")
-    if edition.page_count and evidence.page_count and edition.page_count != evidence.page_count:
+    if not allow_page_count_difference and edition.page_count and evidence.page_count and edition.page_count != evidence.page_count:
         raise IncorporationConflict("Publication pages contradict stored edition")
     # Preserve source-level contradictions instead of trusting a contaminated Work.
     for source in db.scalars(select(CatalogSource).where(CatalogSource.edition_id == edition.id)):
@@ -137,7 +221,7 @@ def _candidate_ids(db, work_id, title, names):
                         if duplicate_candidate(title, names, w.title, authors.get(w.id, []))))
 
 
-def _external_resolution(db, evidence, created, create_edition=True):
+def _external_resolution(db, evidence, created, create_edition=True, *, allow_page_count_difference=False):
     reference = evidence.reference
     publication = _binding(db, reference)
     work_binding = _binding(db, evidence.verified_work) if evidence.verified_work else None
@@ -163,7 +247,7 @@ def _external_resolution(db, evidence, created, create_edition=True):
     edition = next(iter(editions.values()), None)
     known_ids = [b.work_id for b in (publication, work_binding) if b]
     if edition:
-        _assert_compatible(db, edition, evidence)
+        _assert_compatible(db, edition, evidence, allow_page_count_difference=allow_page_count_difference)
         known_ids.append(edition.work_id)
     roots = {resolve_canonical_work(db, key).canonical_work_id for key in known_ids}
     if len(roots) > 1:

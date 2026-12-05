@@ -58,6 +58,7 @@ class Settings(BaseSettings):
     projection_scheduler_enabled: bool = True
     gemini_worker_enabled: bool = False
     gemini_paid_service_confirmed: bool = False
+    gemini_free_service_enabled: bool = False
     gemini_free_test_mode: bool = False
     ai_free_daily_token_pool: int = Field(default=0, ge=0)
     ai_provider: Literal["gemini"] = "gemini"
@@ -96,8 +97,8 @@ class Settings(BaseSettings):
     @model_validator(mode="after")
     def catalog_phase1_disabled(self):
         if self.catalog_admin_merge_enabled:
-            if self.app_env not in ('development','test') or not (self.catalog_canonical_enabled and self.catalog_admin_preview_enabled):
-                raise ValueError('Administrative merges require development/test, canonical consumers and previews')
+            if not (self.catalog_canonical_enabled and self.catalog_admin_preview_enabled):
+                raise ValueError('Administrative merges require canonical consumers and previews')
         if self.catalog_canonical_enabled and not self.catalog_discovery_enabled:
             raise ValueError("Canonical consumers require the discovery/incorporation bundle")
         if self.catalog_editionless_enabled and not self.catalog_discovery_enabled:

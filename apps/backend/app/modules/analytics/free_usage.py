@@ -2,6 +2,7 @@
 from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import text
+from app.modules.analytics.generation_runtime import free_service_allowed
 
 
 def allocation(pool: int, users: int, used: int) -> dict:
@@ -37,5 +38,5 @@ def free_usage(db, user_id, settings):
     used += observed['tokens']
     return {**allocation(settings.ai_free_daily_token_pool, max(1, int(users)), int(used)),
             "period_start": start, "resets_at": end, "period": "daily_utc",
-            "free_mode": settings.gemini_free_test_mode,
+            "free_mode": free_service_allowed(settings) and not settings.gemini_paid_service_confirmed,
             "pending_reconciliation_calls": observed['unresolved']}

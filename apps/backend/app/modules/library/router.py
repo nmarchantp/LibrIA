@@ -127,7 +127,7 @@ def resolve_book(db: Session, data: LibraryBookCreate) -> tuple[Work, Edition]:
 def add_to_library(data: LibraryBookCreate, user: Annotated[User, Depends(get_current_user)],
                    db: Annotated[Session, Depends(get_db)],
                    idempotency_key: Annotated[str | None, Header(min_length=1, max_length=200)] = None) -> ReadingState:
-    if get_settings().catalog_discovery_enabled:
+    if get_settings().catalog_discovery_enabled or data.external_reference is not None:
         from app.modules.books.facade import public_addition
         from app.modules.books.library_view import reading_state
         actor_id = user.id

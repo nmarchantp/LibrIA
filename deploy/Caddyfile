@@ -1,0 +1,17 @@
+{
+    email {$ACME_EMAIL}
+}
+
+{$DOMAIN} {
+    encode gzip
+
+    # Directo a FastAPI para conservar el esquema HTTPS del proxy.
+    @backend path /api /api/*
+    handle @backend {
+        reverse_proxy api:8000
+    }
+
+    handle {
+        reverse_proxy web:80
+    }
+}

@@ -96,6 +96,19 @@ class ReaderDnaV2Test(unittest.TestCase):
         with self.assertRaises(ValueError):
             ReaderDnaInterpretation.model_validate(value)
 
+    def test_evolution_citations_have_minimum_in_provider_schema_and_local_validation(self):
+        schema = reader_dna_transport_json_schema()
+        fields = schema['$defs']['DnaEvolutionClaim']['properties']
+        for name in ('evidence_ids', 'reference_evidence_ids'):
+            self.assertEqual(fields[name]['minItems'], 1)
+            value = content(self.units)
+            claim = dict(dimension='themes_and_conflicts', text='Synthetic comparison',
+                         evidence_ids=[self.units[0].evidence_id], reference_evidence_ids=[self.units[0].evidence_id])
+            claim[name] = []
+            value['evolution']['stable_patterns'] = [claim]
+            with self.subTest(field=name), self.assertRaises(ValueError):
+                ReaderDnaInterpretation.model_validate(value)
+
     def test_only_global_synthesis_gets_the_larger_output_allowance(self):
         from app.modules.analytics.gemini_worker import _summary_request
         from app.modules.analytics.gemini_prompts import DNA_SYSTEM, CHUNK_SYSTEM
@@ -110,7 +123,7 @@ class ReaderDnaV2Test(unittest.TestCase):
         from app.modules.analytics.gemini_prompts import REDUCE_SYSTEM, DNA_SYSTEM
         previous = {'id': uuid.uuid4(), 'source_payload': self.payload, 'content': content(self.units)}
         context = evolution_context(previous, self.units)
-        context['previous']['narrative_preferences'] = ['Preferencia literaria respaldada. ' * 80]
+        context['previous']['narrative_preferences'] = ['Preferencia literaria respaldada. ' * 1100]
         settings = Settings(_env_file=None, ai_context_token_budget=12000)
         verbose = ProfileInterpretation(evidence_ids=[unit.evidence_id for unit in self.units],
                                        narrative_preferences=['Relación narrativa respaldada. ' * 25]).model_dump()

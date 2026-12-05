@@ -1,5 +1,7 @@
 # LibrIAverse
 
+Para instalar el sistema completo en un servidor, consulta la [guía de Ubuntu 22.04 con Docker y HTTPS](docs/deploy-ubuntu-22.04.md).
+
 Plataforma social de lectura con React, FastAPI y PostgreSQL. Permite organizar bibliotecas, registrar lecturas y relecturas, publicar reseñas, conservar cuadernos, notas y teorías, participar en la comunidad y consultar analítica y resultados persistentes de IA.
 
 Esta guía describe el código revisado el **9 de noviembre de 2026**, incluidos los cambios locales del modo demostración. No acredita un despliegue productivo ni una instalación completa en otro equipo. Los comandos Windows usan PowerShell y parten de la raíz del repositorio, salvo indicación expresa.

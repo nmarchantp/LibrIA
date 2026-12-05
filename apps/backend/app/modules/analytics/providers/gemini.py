@@ -101,17 +101,24 @@ class GeminiProvider:
         usage = self._usage(response)
         request_id = getattr(response, "response_id", None)
         finish_reason = self._finish_reason(response)
+        validation_stage = 'finish_reason'
         try:
             if finish_reason == "MAX_TOKENS":
                 raise ValueError("truncated response")
+            validation_stage = 'response_text'
             raw_text = response.text
             if not isinstance(raw_text, str) or not raw_text.strip():
                 raise ValueError("empty response")
+            validation_stage = 'json_decode'
             payload = json.loads(raw_text)
+            validation_stage = 'content_validation'
             content = request.validate(payload)
-        except (json.JSONDecodeError, ValidationError, ValueError, TypeError, KeyError):
-            raise AIProviderInvalidResponseError("Gemini returned an invalid structured response",
-                usage=usage, request_id=request_id, finish_reason=finish_reason) from None
+        except (json.JSONDecodeError, ValidationError, ValueError, TypeError, KeyError) as error:
+            failure = AIProviderInvalidResponseError("Gemini returned an invalid structured response",
+                usage=usage, request_id=request_id, finish_reason=finish_reason)
+            failure.validation_stage = validation_stage
+            failure.validation_error_type = type(error).__name__
+            raise failure from None
 
         return StructuredGenerationResult(
             content=content,
