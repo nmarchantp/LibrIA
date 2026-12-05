@@ -4,7 +4,7 @@ import { adminCatalogRequest, catalogChanged } from '../services/adminCatalogSer
 
 const emptyWork = { title: '', authors: [], description: '', categories: [], series_title: '', volume_number: '', editions: [], changes: [], possible_duplicates: [] }
 const sourceNames = { 'google-books': 'Google Books', 'open-library': 'Open Library', 'libria-feed': 'LibrIAverse', 'libria-editorial': 'Corrección administrativa' }
-const actionNames = { work_create: 'Libro registrado', work_update: 'Ficha corregida', edition_create: 'Edición añadida', edition_update: 'Edición corregida', import: 'Libro importado' }
+const actionNames = { work_create: 'Libro registrado', work_update: 'Ficha corregida', edition_create: 'Edición añadida', edition_update: 'Edición corregida', edition_cover: 'Portada completada desde un catálogo externo', import: 'Libro importado' }
 
 function WorkForm({ book, busy, save }) {
   const [draft, setDraft] = useState({ title: book.title, authors: book.authors.join('\n'), description: book.description || '',

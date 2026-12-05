@@ -106,11 +106,12 @@ def extract_reader(db,owner):
     return payload
 
 
-def refresh_reader(db,owner,force=False):
-    # The dirty row is locked across extraction and publication. A concurrent
-    # mutation marks it again after commit, so no change is silently lost.
+def refresh_reader(db,owner,force=False,*,optimistic=False):
+    # Atomic ETL callers keep their original row lock. The incremental scheduler
+    # uses an optimistic marker check so extraction never blocks catalog edits.
     db.execute(text('SELECT pg_advisory_xact_lock(hashtextextended(:key,0))'),{'key':'etl-reader:'+str(owner)})
-    dirty=db.execute(text('SELECT owner_id FROM analytics.dirty_readers WHERE owner_id=:owner FOR UPDATE'),{'owner':owner}).first()
+    dirty=db.execute(text('SELECT owner_id,changed_at FROM analytics.dirty_readers WHERE owner_id=:owner'
+                          + ('' if optimistic else ' FOR UPDATE')),{'owner':owner}).first()
     previous=db.execute(text('''SELECT r.* FROM analytics.reader_current c JOIN analytics.projection_runs r ON r.id=c.run_id
       WHERE c.owner_id=:owner'''),{'owner':owner}).mappings().first()
     from app.modules.books.canonical import enabled, identity_version
@@ -119,6 +120,13 @@ def refresh_reader(db,owner,force=False):
         return previous
     payload=extract_reader(db,owner)
     digest=hashlib.sha256(json.dumps(payload,sort_keys=True).encode()).hexdigest()
+    if optimistic:
+        # Extraction can take seconds. Hold no dirty-row lock while reading;
+        # publish only if no writer changed the marker in the meantime.
+        current=db.execute(text('SELECT owner_id,changed_at FROM analytics.dirty_readers WHERE owner_id=:owner FOR UPDATE'),
+                           {'owner':owner}).first()
+        if (dirty is None) != (current is None) or (dirty and current and dirty.changed_at != current.changed_at):
+            return None  # Keep the newer marker for the next scheduler pass.
     if previous and previous['source_hash']==digest and previous['transform_version']==VERSION:
         db.execute(text('DELETE FROM analytics.dirty_readers WHERE owner_id=:owner'),{'owner':owner})
         return previous
@@ -140,11 +148,14 @@ def reader_snapshot(db,owner):
       JOIN analytics.projection_runs r ON r.id=c.run_id WHERE c.owner_id=:owner'''),{'owner':owner}).scalar_one()
 
 
-def refresh_catalog(db):
+def refresh_catalog(db,work_id=None):
     from app.modules.analytics.recommendations import metadata
     from app.modules.books.models import CatalogSource,Edition
     from sqlalchemy import select
-    for work in db.execute(text('SELECT work_id FROM analytics.dirty_catalog FOR UPDATE SKIP LOCKED')).scalars().all():
+    query='SELECT work_id FROM analytics.dirty_catalog'
+    if work_id is not None:
+        query+=' WHERE work_id=:work'
+    for work in db.execute(text(query+' FOR UPDATE SKIP LOCKED'), {'work':work_id} if work_id is not None else {}).scalars().all():
         rows=db.execute(select(Edition,CatalogSource).join(CatalogSource,CatalogSource.edition_id==Edition.id)
           .where(Edition.work_id==work,CatalogSource.provider=='google-books',CatalogSource.validation_status=='validated')
           .order_by(Edition.id)).all()
@@ -178,4 +189,30 @@ def refresh_pending(db,rebuild=False):
     owners=db.execute(text('SELECT owner_id FROM analytics.dirty_readers')).scalars().all()
     for owner in owners:
         refresh_reader(db,owner,force=rebuild)
+    return len(owners)
+
+
+def refresh_pending_incrementally(session_factory,limit=100):
+    """Scheduler-owned short transactions; nightly ETL keeps its atomic path.
+
+    A completed catalog item releases its marker before processing readers.
+    Reader extraction uses a generation check instead of blocking metadata
+    writers for the duration of the entire batch.
+    """
+    from app.modules.books.canonical import enabled, identity_version
+    with session_factory() as db:
+        if enabled():
+            version=identity_version(db)
+            db.execute(text('''INSERT INTO analytics.dirty_readers(owner_id)
+                SELECT c.owner_id FROM analytics.reader_current c JOIN analytics.projection_runs r ON r.id=c.run_id
+                WHERE r.identity_version IS DISTINCT FROM :version ON CONFLICT DO NOTHING'''), {'version':version})
+        works=list(db.scalars(text('SELECT work_id FROM analytics.dirty_catalog ORDER BY work_id LIMIT :limit'), {'limit':limit}))
+        owners=list(db.scalars(text('SELECT owner_id FROM analytics.dirty_readers ORDER BY changed_at,owner_id LIMIT :limit'), {'limit':limit}))
+        db.commit()
+    for work in works:
+        with session_factory() as db, db.begin():
+            refresh_catalog(db,work_id=work)
+    for owner in owners:
+        with session_factory() as db, db.begin():
+            refresh_reader(db,owner,optimistic=True)
     return len(owners)

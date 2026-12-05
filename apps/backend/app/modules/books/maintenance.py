@@ -128,9 +128,27 @@ def editorial_source(db, edition, authors):
     return source
 
 
+def lock_edition_edit(db, work_id):
+    """Keep merges out while serializing metadata edits of the same work.
+
+    Edition metadata does not change the canonical graph. The shared graph
+    barrier permits unrelated activity; the per-work lock preserves optimistic
+    version checks and idempotency between concurrent administrator edits.
+    """
+    db.execute(text('SELECT pg_advisory_xact_lock_shared(73155,1)'))
+    if db.get(Work, work_id) is None:
+        raise HTTPException(404, 'Libro no encontrado')
+    root = identity_snapshot(db, [work_id]).root(work_id)
+    db.execute(text('SELECT pg_advisory_xact_lock(hashtext(:key))'),
+               {'key': 'catalog:edition-edit:' + str(root)})
+
+
 def edit_catalog(db, actor, key, action, data, work_id=None, edition_id=None):
     require_maintenance(db, actor)
-    lock_catalog_writes(db)
+    if action in {'edition_create', 'edition_update'}:
+        lock_edition_edit(db, work_id)
+    else:
+        lock_catalog_writes(db)
     payload = {"action": action, "work_id": str(work_id), "edition_id": str(edition_id), "data": data.model_dump(mode="json")}
     digest = hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
     previous = db.scalar(select(CatalogOperation).where(CatalogOperation.actor_user_id == actor,

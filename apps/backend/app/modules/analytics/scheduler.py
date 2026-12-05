@@ -10,10 +10,8 @@ logger = logging.getLogger(__name__)
 async def projection_scheduler():
     def step():
         from app.core.database import SessionLocal
-        from app.modules.analytics.projections import refresh_pending
-        with SessionLocal() as db:
-            refresh_pending(db)
-            db.commit()
+        from app.modules.analytics.projections import refresh_pending_incrementally
+        refresh_pending_incrementally(SessionLocal)
     while True:
         try:
             await asyncio.to_thread(step)
