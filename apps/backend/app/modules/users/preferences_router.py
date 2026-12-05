@@ -2,7 +2,7 @@
 import uuid
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi import APIRouter, Depends, HTTPException, Response, Query
 from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session
 
@@ -163,6 +163,14 @@ def update_preferences(data: PreferencesUpdate, user: CurrentUser, db: SessionDB
 
 
 from app.modules.users.onboarding import ProgressUpdate, SharingUpdate, VisualPreference, GuideUpdate
+
+
+@router.get('/me/onboarding/books')
+def onboarding_books(user: CurrentUser, response: Response, q: str = Query(default='', max_length=200),
+                     start_index: int = Query(default=0, ge=0)):
+    from app.modules.users.onboarding import search_favorite_books
+    response.headers['Cache-Control'] = 'private, no-store'
+    return search_favorite_books(q, start_index)
 
 
 @router.get('/me/onboarding')

@@ -5,15 +5,16 @@ import { useAuth } from '../context/AuthContext'
 import { useAuthJourney } from '../context/AuthJourneyContext'
 import { useTheme } from '../context/ThemeContext'
 import { onboardingService } from '../services/onboardingService'
-import { searchBookCatalog } from '../services/booksService'
+import { normalizeGoogleBook } from '../services/booksService'
 import { profileDestination } from '../services/profileDestination'
 import RegistrationPasswordFields from './RegistrationPasswordFields'
 import InitialLiteraryDNA from './InitialLiteraryDNA'
+import LiteraryMatchLoading from './LiteraryMatchLoading'
 import LiteraryCoverStack from './LiteraryCoverStack'
 import './RegistrationWizard.css'
 
 const headings = ['Crea tu cuenta', '¿Qué mundos te gusta explorar?', '¿Qué te atrapa de una historia?', '¿Qué te gustaría sentir con tu próxima lectura?', '¿Cómo te describirías como lector?', '¿Qué libros han dejado huella en ti?', 'Dale tu propio estilo a tu universo', '¡Tu universo literario comienza aquí!']
-const empty = { genre_ids: [], trope_ids: [], emotions: [], habit: null, favorite_work_ids: [], theme: 'lavanda' }
+const empty = { genre_ids: [], trope_ids: [], emotions: [], habit: null, favorite_work_ids: [], favorite_google_books: [], theme: 'lavanda' }
 
 function FavoriteStack({ ids, books, onRemove, className }) {
   if (!ids.length) return null
@@ -66,6 +67,8 @@ export default function RegistrationWizard() {
   const [state, setState] = useState(null)
   const [loading, setLoading] = useState(Boolean(user))
   const [pending, setPending] = useState(false)
+  const [generating, setGenerating] = useState(false)
+  const [matchStartedAt, setMatchStartedAt] = useState(null)
   const [error, setError] = useState('')
   const [retry, setRetry] = useState(0)
   const [query, setQuery] = useState('')
@@ -76,6 +79,9 @@ export default function RegistrationWizard() {
   const bookPageCount = Math.max(1, Math.ceil(results.length / bookResultsPerPage))
   const visibleBookPage = Math.min(bookPage, bookPageCount - 1)
   const [favoriteBooks, setFavoriteBooks] = useState({})
+  const favoriteIds = [...answers.favorite_work_ids, ...(answers.favorite_google_books || []).map(book => `google:${book.volume_id}`)]
+  const [bookCursor, setBookCursor] = useState(0)
+  const [nextBookCursor, setNextBookCursor] = useState(null)
   const [searching, setSearching] = useState(false)
   const [searchError, setSearchError] = useState('')
   const busy = useRef(false)
@@ -120,7 +126,7 @@ export default function RegistrationWizard() {
     Promise.all([onboardingService.get(), onboardingService.catalogs()]).then(([progress, choices]) => {
       if (!active) return
       setState(progress); setCatalogs(choices); setCatalogError(''); setAnswers(current => ({ ...empty, ...current, ...(editing ? progress.draft_answers || progress.answers : progress.answers) }))
-      setFavoriteBooks(Object.fromEntries((progress.favorite_books || []).map(book => [book.work_id, book])))
+      setFavoriteBooks(Object.fromEntries([...(progress.favorite_books || []).map(book => [book.work_id, book]), ...((progress.draft_answers || progress.answers)?.favorite_google_books || []).map(book => [`google:${book.volume_id}`, book])]))
       setStep(progress.status === 'completed' ? editing ? progress.draft_step || 1 : 7 : Math.min(progress.step || 1, 7))
       hydrated.current = true; setError('')
     }).catch(error => { if (active) setError(error.message) }).finally(() => { if (active) { setLoading(false); creatingAccount.current = false } })
@@ -128,10 +134,10 @@ export default function RegistrationWizard() {
   }, [user?.id, retry, editing])
 
   useEffect(() => {
-    if (loading) return
+    if (loading || generating) return
     const timer = setTimeout(() => { heading.current?.focus(); setTransitioning(false) }, motionEnabled ? 400 : 0)
     return () => clearTimeout(timer)
-  }, [step, motionEnabled, loading])
+  }, [step, motionEnabled, loading, generating])
 
   useEffect(() => {
     if (!user || !hydrated.current || !state || (state.status === 'completed' && !editing) || pending) return
@@ -144,22 +150,29 @@ export default function RegistrationWizard() {
 
   useEffect(() => {
     setBookPage(0)
-    if (step !== 5 || !query.trim()) { setResults([]); return }
+    if (step !== 5 || !query.trim()) { setResults([]); setSearching(false); setSearchError(''); return }
     const controller = new AbortController()
+    setSearching(true)
+    setSearchError('')
+    if (!bookCursor) setResults([])
     const timer = setTimeout(async () => {
-      setSearching(true); setSearchError('')
       try {
-        const result = await searchBookCatalog(query, 'all', { signal: controller.signal, localOnly: true })
-        if (!controller.signal.aborted) setResults([...new Map(result.books.filter(book => book.canonicalWorkId).map(book => [book.canonicalWorkId, book])).values()])
+        const result = await onboardingService.searchBooks(query, { signal: controller.signal }, bookCursor)
+        if (!controller.signal.aborted) {
+          const incoming = (result.items || []).map(normalizeGoogleBook).filter(Boolean).map(book => ({ ...book, canonicalWorkId: `google:${book.id}` }))
+          setResults(current => bookCursor ? [...new Map([...current, ...incoming].map(book => [book.id, book])).values()] : incoming)
+          setNextBookCursor(result.has_more ? result.next_start_index : null)
+          setSearchError(result.warning || '')
+        }
       } catch (error) { if (!controller.signal.aborted) setSearchError(error.message) }
       finally { if (!controller.signal.aborted) setSearching(false) }
     }, 300)
     return () => { clearTimeout(timer); controller.abort() }
-  }, [query, step])
+  }, [query, step, bookCursor])
 
   const update = (key, value) => { setAnswers(current => ({ ...current, [key]: value })); setSaved(user ? 'Guardando…' : '') }
   const removeFavorite = id => {
-    setAnswers(current => ({ ...current, favorite_work_ids: current.favorite_work_ids.filter(value => value !== id) }))
+    setAnswers(current => ({ ...current, favorite_work_ids: current.favorite_work_ids.filter(value => value !== id), favorite_google_books: (current.favorite_google_books || []).filter(book => `google:${book.volume_id}` !== id) }))
     setSaved(user ? 'Guardando…' : '')
   }
   const move = next => { setDirection(next < step ? 'backward' : 'forward'); setTransitioning(true); setStep(next); setError('') }
@@ -185,13 +198,15 @@ export default function RegistrationWizard() {
     busy.current = true; setPending(true)
     try {
       const complete = step === 7
+      if (complete) setMatchStartedAt(Date.now())
+      setGenerating(complete)
       const next = Math.min(step + 1, 7)
       const progress = await onboardingService.save({ step: next, answers, complete })
       setState(progress); setSaved('Progreso guardado')
-      if (complete) { setEditing(false); await refreshUser() }
+      if (complete) { setAnswers({ ...empty, ...progress.answers }); setFavoriteBooks(Object.fromEntries((progress.favorite_books || []).map(book => [book.work_id, book]))); setEditing(false); await refreshUser() }
       else move(next)
     } catch (error) { setError(error.message) }
-    finally { busy.current = false; setPending(false) }
+    finally { busy.current = false; setPending(false); setGenerating(false) }
   }
   const back = async () => {
     if (busy.current || step <= 0 || transitioning) return
@@ -209,6 +224,11 @@ export default function RegistrationWizard() {
     </footer>{saved && <p className="registration-save-state" role="status">{saved}</p>}
   </>
   if (authLoading) return <main className="auth-page register-page"><div className="register-library-scene" aria-hidden="true" /><p className="auth-card" role="status">Recuperando tu sesión…</p></main>
+  if (generating) return <main className="auth-page register-page">
+    <div className="register-library-scene" aria-hidden="true" />
+    <LiteraryMatchLoading motionEnabled={motionEnabled} focusOnMount startedAt={matchStartedAt} />
+    <button className="login-motion-toggle" type="button" aria-pressed={motionEnabled} onClick={() => setMotionEnabled(value => !value)}>{motionEnabled ? 'Pausar animaciones' : 'Activar animaciones'}</button>
+  </main>
 
   return <main className={`auth-page register-page register-page--spread${step === 7 ? ' register-page--universe' : ''}${motionEnabled ? '' : ' registration-no-motion'}`}>
     <div className="register-library-scene" aria-hidden="true" />
@@ -233,23 +253,24 @@ export default function RegistrationWizard() {
               }}>Ingresa</Link></p>
             </>}
             {index === 0 && user && <><p>Tu cuenta ya está creada.</p><p>{user.display_name}</p><p>{user.email}</p><p>Continúa para configurar tu universo literario.</p></>}
-            {index === 0 && step >= 5 && <FavoriteStack className="registration-favorites--desktop" ids={answers.favorite_work_ids} books={favoriteBooks} onRemove={!finished && !pending ? removeFavorite : undefined} />}
+            {index === 0 && step >= 5 && <FavoriteStack className="registration-favorites--desktop" ids={favoriteIds} books={favoriteBooks} onRemove={!finished && !pending ? removeFavorite : undefined} />}
             {index === 1 && <><p>Elige entre 1 y 5 géneros.</p>{catalogError ? <p role="alert">{catalogError} <button type="button" className="button" onClick={() => setRetry(value => value + 1)}>Reintentar</button></p> : !catalogs.genres.length ? <p role="status">Cargando géneros…</p> : <PagedChoices options={catalogs.genres} selected={answers.genre_ids} pageSize={mobile ? 8 : 18} onChange={value => update('genre_ids', value)} />}</>}
             {index === 2 && <><p>Elige entre 1 y 5 elementos narrativos.</p><PagedChoices options={catalogs.tropes} selected={answers.trope_ids} noun="elementos narrativos" placeholder="Misterios, magia, personajes…" pageSize={mobile ? 8 : 15} onChange={value => update('trope_ids', value)} /></>}
             {index === 3 && <><p>Elige entre 1 y 3 emociones.</p><Choices options={state?.emotions || []} selected={answers.emotions} limit={3} onChange={value => update('emotions', value)} /></>}
             {index === 4 && <><p>Elige la opción que mejor te representa.</p><Choices options={state?.habits || []} selected={answers.habit} single onChange={value => update('habit', value)} /></>}
             {index === 5 && <div className="registration-book-picker">
               <p>Hasta cinco obras. Al finalizar, tus favoritos se añadirán a tu biblioteca como Pendiente. Puedes continuar sin elegir libros.</p>
-              <label>Buscar título o autor<input type="search" value={query} onChange={event => setQuery(event.target.value)} /></label>
-              <p aria-live="polite">{answers.favorite_work_ids.length} de 5 favoritos seleccionados</p>
+              <label>Buscar título o autor<input type="search" value={query} onChange={event => { setQuery(event.target.value); setBookCursor(0); setNextBookCursor(null) }} /></label>
+              <p aria-live="polite">{favoriteIds.length} de 5 favoritos seleccionados</p>
               {searching && <p role="status">Buscando obras…</p>}{searchError && <p role="alert">{searchError}</p>}
               {!searching && query.trim() && !results.length && !searchError && <p>No hay obras disponibles para esa búsqueda.</p>}
-              <div className="registration-books">{results.slice(visibleBookPage * bookResultsPerPage, (visibleBookPage + 1) * bookResultsPerPage).map(book => <button type="button" key={book.canonicalWorkId} disabled={answers.favorite_work_ids.includes(book.canonicalWorkId) || answers.favorite_work_ids.length >= 5} onClick={() => {
+              <div className="registration-books">{results.slice(visibleBookPage * bookResultsPerPage, (visibleBookPage + 1) * bookResultsPerPage).map(book => <button type="button" key={book.canonicalWorkId} disabled={favoriteIds.includes(book.canonicalWorkId) || favoriteIds.length >= 5} onClick={() => {
                 setFavoriteBooks(current => ({ ...current, [book.canonicalWorkId]: { title: book.title, authors: book.authors, cover_url: book.image } }))
-                update('favorite_work_ids', [...answers.favorite_work_ids, book.canonicalWorkId])
+                update('favorite_google_books', [...(answers.favorite_google_books || []), { volume_id: book.id, title: book.title, authors: book.authors, cover_url: book.image }])
               }}>
-                {book.image && <img src={book.image} alt="" />}<span><strong>{book.title}</strong><small>{[...new Set(book.authors || [book.author])].join(', ')}</small></span><span aria-hidden="true">{answers.favorite_work_ids.includes(book.canonicalWorkId) ? '✓' : '＋'}</span>
+                {book.image && <img src={book.image} alt="" />}<span><strong>{book.title}</strong><small>{[...new Set(book.authors || [book.author])].join(', ')}</small></span><span aria-hidden="true">{favoriteIds.includes(book.canonicalWorkId) ? '✓' : '＋'}</span>
               </button>)}</div>
+              {nextBookCursor !== null && <button type="button" disabled={searching} onClick={() => setBookCursor(nextBookCursor)}>Cargar m?s libros de Google Books</button>}
               {bookPageCount > 1 && <div className="registration-genre-pagination" aria-label="Páginas de obras">
                 <button type="button" aria-label="Página anterior de obras" disabled={visibleBookPage === 0} onClick={() => setBookPage(visibleBookPage - 1)}>←</button>
                 <span aria-live="polite">{visibleBookPage + 1} de {bookPageCount}</span>
@@ -261,12 +282,12 @@ export default function RegistrationWizard() {
                 <span className="registration-mini-ui" aria-hidden="true"><span>LibrIAverse</span><span>Mi biblioteca</span><i /><i /><i /></span><strong>{name} {answers.theme === id ? '✓' : ''}</strong><small>Gratuito</small>
               </button>)}</div>
             </>}
-            {index === 7 && (finished ? <InitialLiteraryDNA initial={state} motionEnabled={motionEnabled} /> : <>
+            {index === 7 && (finished ? <InitialLiteraryDNA initial={state} motionEnabled={motionEnabled} loadingStartedAt={matchStartedAt} /> : <>
               {pending ? <div className="registration-ai-progress" role="status" aria-live="polite"><strong>Buscando tus primeras recomendaciones…</strong><p>La IA está eligiendo libros según lo que nos contaste en el cuestionario. Los resultados aparecerán aquí al terminar.</p></div> : <p>Al confirmar, la IA recomendará libros según tus respuestas y favoritos. Más adelante podrás profundizar en tu ADN literario con los análisis de tu biblioteca y de cada lectura.</p>}
-              <dl><dt>Géneros</dt><dd>{catalogs.genres.filter(item => answers.genre_ids.includes(item.id)).map(item => item.name).join(', ')}</dd><dt>Emociones</dt><dd>{answers.emotions.join(', ')}</dd><dt>Hábitos</dt><dd>{answers.habit}</dd><dt>Libros favoritos</dt><dd>{answers.favorite_work_ids.length}</dd><dt>Tema</dt><dd>{answers.theme === 'dark' ? 'Oscuro' : 'Claro'}</dd></dl>
+              <dl><dt>Géneros</dt><dd>{catalogs.genres.filter(item => answers.genre_ids.includes(item.id)).map(item => item.name).join(', ')}</dd><dt>Emociones</dt><dd>{answers.emotions.join(', ')}</dd><dt>Hábitos</dt><dd>{answers.habit}</dd><dt>Libros favoritos</dt><dd>{favoriteIds.length}</dd><dt>Tema</dt><dd>{answers.theme === 'dark' ? 'Oscuro' : 'Claro'}</dd></dl>
               <p>Tus afinidades iniciales serán privadas. Podrás compartirlas voluntariamente desde Sobre mí.</p>
             </>)}
-            {index >= 5 && <FavoriteStack className={index === 7 ? 'registration-favorites--universe' : 'registration-favorites--mobile'} ids={answers.favorite_work_ids} books={favoriteBooks} onRemove={!finished && !pending ? removeFavorite : undefined} />}
+            {index >= 5 && <FavoriteStack className={index === 7 ? 'registration-favorites--universe' : 'registration-favorites--mobile'} ids={favoriteIds} books={favoriteBooks} onRemove={!finished && !pending ? removeFavorite : undefined} />}
             {index === step && <div className="registration-card-actions">{actions}</div>}
           </section>)}
         </div></div>

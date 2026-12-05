@@ -1,4 +1,6 @@
 /* Trial profile composition: a continuous landscape instead of a boxed banner. */
+/* The profile owns its panorama; omit the theme's separate cropped top strip. */
+:root[data-theme] .social-shell[data-interior-style] .social-page-column:has(.reader-profile--panoramic) .profile-starfield::before { content:none; display:none; }
 .social-main .profile-page.reader-profile.reader-profile--panoramic { row-gap:0; }
 @media(min-width:1051px) {
   .social-main .profile-page.reader-profile.reader-profile--panoramic { grid-template-columns:minmax(0,1fr) 400px; }
@@ -11,14 +13,13 @@
   z-index:-1;
   width:auto;
   height:auto;
-  aspect-ratio:auto;
   border:0;
   border-radius:0;
   box-shadow:none;
   mask-image:linear-gradient(#000 0%,#000 calc(100% - 160px),transparent 100%);
   pointer-events:none;
 }
-:root[data-theme] .social-shell[data-interior-style] .reader-profile--panoramic .reader-profile-cover--panoramic img { opacity:1; filter:none; }
+:root[data-theme] .social-shell[data-interior-style] .reader-profile--panoramic .reader-profile-cover--panoramic img { opacity:1; }
 .reader-profile--panoramic .reader-profile-cover--panoramic::after {
   opacity:1;
   background:linear-gradient(90deg,var(--paper) 0%,var(--paper) max(0px,calc(var(--profile-fade-left,36%) - 220px)),color-mix(in srgb,var(--paper) 82%,transparent) max(0px,calc(var(--profile-fade-left,36%) - 90px)),transparent var(--profile-fade-left,36%),transparent var(--profile-fade-right,88%),color-mix(in srgb,var(--paper) 92%,transparent) 100%);
@@ -70,11 +71,24 @@
   .reader-profile--panoramic > .reader-personal-column { padding-top:16px; }
 }
 @media(max-width:700px) {
+  /* Keep the landscape decorative on phones; text and controls take priority. */
+  :root[data-theme] .social-shell[data-interior-style] .reader-profile--panoramic .reader-profile-cover--panoramic { background:var(--paper); }
+  :root[data-theme] .social-shell[data-interior-style] .reader-profile--panoramic .reader-profile-cover--panoramic img { opacity:.26; }
+  .reader-profile--panoramic .reader-profile-cover--panoramic::after { background:linear-gradient(180deg,color-mix(in srgb,var(--paper) 12%,transparent),color-mix(in srgb,var(--paper) 55%,transparent) 65%,var(--paper)); }
   .reader-profile.reader-profile--panoramic .reader-profile-tabs { margin-top:12px; }
-  .reader-profile--panoramic .reader-profile-identity { grid-template-columns:150px minmax(0,1fr); gap:14px 12px; min-height:0; padding:20px 0 16px; }
+  .reader-profile--panoramic .reader-profile-identity { grid-template-columns:104px minmax(0,1fr); gap:16px 14px; min-height:0; padding:16px 0; align-items:center; }
+  .reader-profile--panoramic .profile-story-controls { width:104px; flex-basis:104px; }
+  .reader-profile--panoramic .profile-story-controls .profile-story-avatar { width:104px; height:104px; }
+  .reader-profile--panoramic .reader-profile-name { align-self:center; }
+  .reader-profile--panoramic .reader-profile-name h1 { font-size:clamp(24px,6vw,30px); }
   .reader-profile--panoramic .profile-community-header { grid-column:1 / -1; width:100%; }
   .reader-profile--panoramic .profile-community-counters { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); width:100%; gap:5px; }
   .reader-profile--panoramic .profile-community-counter { min-width:0; padding:7px 3px; }
   .reader-profile--panoramic .profile-community-counter span { font-size:9px; }
+  .reader-profile--panoramic .profile-community-counter { background:color-mix(in srgb,var(--surface) 96%,transparent); }
+  .reader-profile--panoramic .profile-community-actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); width:100%; gap:8px; }
+  .reader-profile--panoramic .profile-community-actions :is(button,a) { display:flex; align-items:center; justify-content:center; min-height:40px; padding:9px 8px; font-size:11px; background:var(--surface); color:var(--ink); }
+  .reader-profile--panoramic .profile-community-actions button:last-child { background:var(--primary); color:var(--on-primary); }
+  .reader-profile.reader-profile--panoramic .reader-profile-tabs { background:var(--surface); }
   :root[data-theme] .social-shell[data-interior-style] .reader-profile--panoramic .reader-profile-cover--panoramic { top:calc(-1 * (var(--main-top-space) + 68px)); }
 }

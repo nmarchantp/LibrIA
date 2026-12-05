@@ -27,6 +27,13 @@ class DiagnosticGemini(GeminiProvider):
                           'traits':len(essence.get('traits') or [])}
                 if isinstance(error, ValidationError):
                     report['rules'] = [item['type'] for item in error.errors(include_input=False,include_context=False)]
+                    safe_fields = {'evolution','stable_patterns','emerging_interests','changing_preferences',
+                                   'evidence_ids','reference_evidence_ids','text','dimension',
+                                   'reader_essence','summary','traits','archetype','evidence_level'}
+                    report['rule_fields'] = [
+                        [part if isinstance(part, int) or part in safe_fields else 'field'
+                         for part in item['loc']]
+                        for item in error.errors(include_input=False,include_context=False)]
                     report['essence_shape_rule'] = any('120–180' in item['msg'] for item in error.errors(include_input=False,include_context=False))
                 else:
                     # Every exposed message here is a fixed application rule.
@@ -43,9 +50,9 @@ class DiagnosticGemini(GeminiProvider):
 
 
 def main():
+    from app.modules.analytics.generation_runtime import service_allowed
     settings = get_settings()
-    free = settings.gemini_free_test_mode and settings.app_env in {'development','test'}
-    if not settings.gemini_worker_enabled or not (settings.gemini_paid_service_confirmed or free):
+    if not settings.gemini_worker_enabled or not service_allowed(settings):
         raise SystemExit('Gemini activation is required')
     with SessionLocal() as db:
         if len(sys.argv) > 1:

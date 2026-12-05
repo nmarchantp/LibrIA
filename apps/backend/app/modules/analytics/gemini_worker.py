@@ -24,6 +24,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings, get_settings
+from app.modules.analytics.generation_runtime import service_allowed
 from app.core.database import SessionLocal
 from app.modules.analytics.gemini_context import (
     EvidenceUnit, canonical_json, chunk_evidence, content_hash, estimate_tokens,
@@ -251,6 +252,12 @@ def _release_global_slot(db: Session, settings: Settings, slot: int, started: fl
         raise
 
 
+def _request_context_tokens(request: StructuredGenerationRequest) -> int:
+    """Use token units for context limits, including system, schema and margin."""
+    return estimate_tokens({"system": request.system_instruction, "user": request.user_content,
+                            "schema": dict(request.response_schema)}) + 256
+
+
 def _invoke_once(db: Session, provider: AIProvider, request: StructuredGenerationRequest,
             budget: AttemptBudget, settings: Settings):
     if provider.name != 'gemini':
@@ -274,7 +281,7 @@ def _invoke_once(db: Session, provider: AIProvider, request: StructuredGeneratio
             raise PermanentJobError('model_contract_changed')
         request = replace(request, model=model)
     estimate = len(canonical_json(envelope).encode('utf-8')) + 256
-    if estimate > settings.ai_context_token_budget:
+    if _request_context_tokens(request) > settings.ai_context_token_budget:
         raise PermanentJobError('complete_context_budget_exceeded')
     slot, started = _acquire_global_slot(db, settings, budget)
     call_id = None
@@ -399,8 +406,7 @@ def _summarize_profile(db: Session, provider: AIProvider, job: dict[str, Any], p
         input_value = {**chunks[0], 'evidence_assessment': assess_evidence(units), **dna_context}
         request = _summary_request(DNA_SYSTEM, input_value, settings, set(evidence_index(units)),
                                    dna_units=units, dna_context=dna_context)
-        envelope = {'system': request.system_instruction, 'user': request.user_content, 'schema': dict(request.response_schema)}
-        if len(canonical_json(envelope).encode('utf-8')) + 256 <= settings.ai_context_token_budget:
+        if _request_context_tokens(request) <= settings.ai_context_token_budget:
             value = _invoke(db, provider, request, budget, settings)
             return {'content': value}, [{'hash': chunks[0]['hash'], 'reused': False, 'index': 0, 'total': 1}], units
     summaries: list[dict[str, Any]] = []
@@ -434,8 +440,7 @@ def _summarize_profile(db: Session, provider: AIProvider, job: dict[str, Any], p
         if dna_context is None:
             return True
         request = synthesis_request(values)
-        envelope = {'system': request.system_instruction, 'user': request.user_content, 'schema': dict(request.response_schema)}
-        return len(canonical_json(envelope).encode('utf-8')) + 256 <= settings.ai_context_token_budget
+        return _request_context_tokens(request) <= settings.ai_context_token_budget
 
     reduction_rounds = 0
     while estimate_tokens({"summaries": summaries}) > summary_target or not synthesis_fits(summaries):
@@ -932,7 +937,7 @@ def _process_individual(db: Session, provider: AIProvider, job: dict[str, Any],
               uuid.UUID(item['work_id']) if item.get('work_id') else None, item['content'])
              for item in snapshot['evidence']]
     source_hash = fingerprint(snapshot)
-    if len(canonical_json(payload).encode('utf-8')) > settings.ai_context_token_budget - 3500:
+    if estimate_tokens(payload) > settings.ai_context_token_budget - 3500:
         # The same complete fragmentation strategy is exposed to the model in a
         # single structured envelope. Refuse if even that envelope cannot fit;
         # never silently truncate private text.
@@ -1097,14 +1102,8 @@ def process_one(*, provider: AIProvider | None = None, settings: Settings | None
         if owner_id is None or not target or not target.startswith('onboarding:'):
             raise ValueError('Interactive generation requires a specific onboarding owner and target')
         resolved = resolved.model_copy(update={'ai_timeout_seconds': min(resolved.ai_timeout_seconds, resolved.onboarding_ai_timeout_seconds)})
-    free_test_allowed = (
-        resolved.gemini_free_test_mode
-        and resolved.app_env in {"development", "test"}
-    )
-    if provider is None and ((not interactive and not resolved.gemini_worker_enabled) or (
-        not resolved.gemini_paid_service_confirmed and not free_test_allowed
-    )):
-        raise RuntimeError("Gemini worker activation requires explicit paid-service approval or an allowed development free-test mode")
+    if provider is None and ((not interactive and not resolved.gemini_worker_enabled) or not service_allowed(resolved)):
+        raise RuntimeError("Gemini requires explicit free-service activation or paid-service confirmation")
     with session_factory() as holder, holder.get_bind().connect() as pinned, Session(bind=pinned) as db:
         job = claim_next_job(db, resolved, owner_id=owner_id, target=target)
         if not job:
@@ -1148,6 +1147,19 @@ def process_one(*, provider: AIProvider | None = None, settings: Settings | None
             db.rollback()
             _finish_attempt(db, job, budget, started, resolved, status="failed", error_code=str(error))
         except AIProviderError as error:
+            # Fixed local reasons only; never log responses, prompts or SDK details.
+            diagnostic_reasons = {
+                'Profile summaries cannot fit the complete synthesis envelope': 'synthesis_envelope_too_large',
+                'Profile summaries cannot fit the context budget': 'summary_context_too_large',
+                'Individual summaries cannot fit the context budget': 'event_context_too_large',
+                'AI job call budget exceeded': 'job_call_budget_exceeded',
+                'AI job token budget exceeded': 'job_token_budget_exceeded',
+                'Unexpected structured generation provider': 'unexpected_provider',
+            }
+            LOGGER.warning('Gemini job rejected: code=%s reason=%s validation_stage=%s validation_error_type=%s finish_reason=%s',
+                           error.code, diagnostic_reasons.get(str(error), 'provider_response'),
+                           getattr(error, 'validation_stage', 'not_available'),
+                           getattr(error, 'validation_error_type', 'not_available'), error.finish_reason)
             db.rollback()
             if error.retryable:
                 _retry_attempt(db, job, budget, started, resolved, error.code,
@@ -1179,8 +1191,7 @@ async def worker_loop() -> None:
             LOGGER.error('Worker configuration invalid; waiting for a corrected configuration')
             await asyncio.sleep(2)
             continue
-        free_test_allowed = settings.gemini_free_test_mode and settings.app_env in {'development', 'test'}
-        if not settings.gemini_worker_enabled or not (settings.gemini_paid_service_confirmed or free_test_allowed):
+        if not settings.gemini_worker_enabled or not service_allowed(settings):
             await asyncio.sleep(settings.ai_worker_poll_seconds)
             continue
         results = await asyncio.gather(*(

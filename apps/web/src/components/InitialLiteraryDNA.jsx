@@ -4,11 +4,12 @@ import { BookOpen } from 'lucide-react'
 import { useLibrary } from '../context/LibraryContext'
 import { useTheme } from '../context/ThemeContext'
 import BookCover from './BookCover'
+import LiteraryMatchLoading from './LiteraryMatchLoading'
 import { apiAssetUrl } from '../api/client'
 import { onboardingService } from '../services/onboardingService'
 import './RegistrationWizard.css'
 
-export default function InitialLiteraryDNA({ initial = null, motionEnabled, compact = false }) {
+export default function InitialLiteraryDNA({ initial = null, motionEnabled, compact = false, loadingStartedAt }) {
   const { magicalBackground, magicalBackgroundMotion } = useTheme()
   const [state, setState] = useState(initial)
   const [error, setError] = useState('')
@@ -16,6 +17,7 @@ export default function InitialLiteraryDNA({ initial = null, motionEnabled, comp
   const [pending, setPending] = useState('')
   const [slide, setSlide] = useState(0)
   const [hidden, setHidden] = useState(document.hidden)
+  const [pollingExpired, setPollingExpired] = useState(false)
   const recommendations = state?.recommendations || []
   const currentSlide = slide % Math.max(1, recommendations.length)
   const selected = recommendations[currentSlide]
@@ -56,7 +58,10 @@ export default function InitialLiteraryDNA({ initial = null, motionEnabled, comp
         if (!active) return
         setState(value); setError('')
         // Bound automatic polling. Access never depends on generation success.
-        if (value.ai_available !== false && ['pending', 'processing'].includes(value.ai_status) && value.status === 'completed' && ++attempts < 15) timer = setTimeout(poll, 4000)
+        if (value.ai_available !== false && ['pending', 'processing'].includes(value.ai_status) && value.status === 'completed') {
+          if (++attempts < 45) timer = setTimeout(poll, 4000)
+          else setPollingExpired(true)
+        }
       } catch (error) { if (active) setError(error.message) }
     }
     poll()
@@ -66,11 +71,16 @@ export default function InitialLiteraryDNA({ initial = null, motionEnabled, comp
     if (pending) return
     setPending(item.work_id)
     try {
-      await addBook({ id: item.work_id, workId: item.work_id, canonicalWorkId: item.work_id, title: item.title,
+      await addBook({ id: item.book_ref || item.work_id, workId: item.external_reference ? null : item.work_id, canonicalWorkId: item.external_reference ? null : item.work_id,
+        catalogFlow: item.external_reference ? 'discovery-v1' : undefined, selectionReference: item.external_reference,
+        editionExplicit: Boolean(item.external_reference), title: item.title,
         author: (item.authors || []).join(', '), editionId: item.edition_id, editionOptional: !item.edition_id, image: item.cover_url })
       setAdded(current => [...current, item.work_id])
     } catch (error) { setError(error.message) }
     finally { setPending('') }
+  }
+  if (completed && !pollingExpired && !error && !state.ai_error_code && state.ai_available !== false && ['pending', 'processing'].includes(state.ai_status)) {
+    return <LiteraryMatchLoading motionEnabled={autoPlaying} startedAt={loadingStartedAt} />
   }
   return <><section className={compact ? 'reader-personal-card initial-literary-dna--compact' : 'initial-literary-dna'} aria-label={compact ? 'Primeras recomendaciones' : 'Mi ADN literario'}>
     <h2>{compact && <BookOpen size={19} aria-hidden="true" />}{compact ? 'Primeras recomendaciones' : 'Mi ADN literario'}</h2>
@@ -81,9 +91,9 @@ export default function InitialLiteraryDNA({ initial = null, motionEnabled, comp
       {!compact && <h3>Recomendaciones de tu cuestionario</h3>}
       {!compact && <p className="registration-recommendation-source">{state.recommendation_source === 'gemini'
         ? 'La IA eligió estos libros según tus respuestas y favoritos del cuestionario.'
-        : 'Estas sugerencias del catálogo priorizan tus géneros y suman otras historias para explorar.'}</p>}
+        : 'Estas sugerencias por afinidad de Google Books en español se basan en tus favoritos y preferencias; aún no tienen una selección de IA.'}</p>}
       {recommendations.length === 0 && state.ai_status !== 'completed' && <p role="status">{state.ai_status === 'failed' || state.ai_available === false || state.ai_error_code
-        ? 'La consulta a la IA no estuvo disponible. Puedes explorar estas sugerencias del catálogo.'
+        ? 'La consulta a la IA no estuvo disponible. Puedes explorar las sugerencias de Google Books disponibles.'
         : 'Buscando recomendaciones con IA a partir de tus respuestas. Puedes explorar las sugerencias disponibles mientras termina.'}</p>}
       {selected ? <div className="registration-recommendation-gallery" role="region" aria-roledescription="carrusel" aria-label="Libros recomendados">
         <div className="registration-recommendation-covers">
@@ -107,7 +117,7 @@ export default function InitialLiteraryDNA({ initial = null, motionEnabled, comp
           <h4>{selected.title}</h4><p className="registration-recommendation-author">{[...new Set(selected.authors || [])].join(', ')}</p><p>{selected.explanation}</p>
           <button type="button" className="button primary registration-recommendation-add" aria-busy={pending === selected.work_id} disabled={Boolean(pending) || added.includes(selected.work_id)} onClick={() => add(selected)}>{added.includes(selected.work_id) ? 'En tu biblioteca' : pending === selected.work_id ? 'Agregando…' : 'Añadir a mi biblioteca'}</button>
         </article>}
-      </div> : <p>Aún no hay recomendaciones disponibles para tus preferencias.</p>}
+      </div> : <p>Aún no hay recomendaciones disponibles para tus preferencias. <Link to="/register?edit=true">Actualizar mi cuestionario</Link></p>}
       {!compact && <><details className="registration-dna-details"><summary>Mis afinidades según el cuestionario</summary>
         {state.dna && <><h3>{state.dna.profile_name}</h3><p>{state.dna.profile_description}</p><p>{(state.dna.preferred_genres || []).join(' · ')}</p><p>{state.dna.explanation}</p></>}
         <p>Esta primera aproximación utiliza tus preferencias declaradas; todavía no analiza tu historial de lecturas.</p>

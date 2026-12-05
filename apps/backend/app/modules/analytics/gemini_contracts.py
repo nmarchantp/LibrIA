@@ -98,7 +98,7 @@ def reader_dna_transport_json_schema():
             return [transport(item) for item in value]
         if isinstance(value, dict):
             result = {key: transport(child) for key, child in value.items()
-                      if key not in {'minItems', 'maxItems', 'minLength', 'maxLength', 'title', 'default'}}
+                      if key not in {'maxItems', 'minLength', 'maxLength', 'title', 'default'}}
             if 'const' in result:
                 result['enum'] = [result.pop('const')]
             return result

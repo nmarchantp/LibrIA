@@ -6,7 +6,6 @@ export default function ProfileHeader({ user, publicView = false, statistics, pa
   const joined = user.created_at ? new Date(user.created_at) : null
   const joinedLabel = joined && !Number.isNaN(joined.getTime()) ? new Intl.DateTimeFormat('es-CL', { month: 'long', year: 'numeric' }).format(joined) : null
   return <>
-    {/* Dedicated cover slot: no upload/edit controls until real persistence exists. */}
     <ProfileBanner panoramic={panoramic} />
     <header className="reader-profile-identity">
       <ProfileStoryAvatar user={user} publicView={publicView} />

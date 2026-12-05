@@ -46,6 +46,11 @@ wording or an archetype's name alone. Use the exact reference_version_id supplie
 or null with no previous version. Only compare two sufficient essences. No new
 personal evidence means NO meaningful change, even if phrasing/model changes.
 Every comparison claim must cite current evidence_ids and reference_evidence_ids.
+Both citation arrays must contain at least one supplied ID. If either side lacks
+support, OMIT the entire claim; never emit a placeholder claim with empty citations.
+With no comparable previous version, set has_meaningful_changes=false, summary=null
+and stable_patterns=[], emerging_interests=[], changing_preferences=[]. Do not
+describe current preferences as evolution when there is no comparison evidence.
 Changed/emerging claims must cite changed_personal_evidence_ids and explain why
 the evidence supports a literary preference change. Absence of a mention is NOT
 a declining interest; a decline needs explicit contrary evidence. Distinguish

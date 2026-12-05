@@ -103,6 +103,17 @@ class GeminiProviderTest(unittest.TestCase):
                 with self.assertRaises(AIProviderInvalidResponseError):
                     self.provider(response=FakeResponse(value)).generate_structured(self.request())
 
+    def test_invalid_response_diagnostics_do_not_include_response_text(self):
+        for value, stage, error_type in (
+            ('private-not-json', 'json_decode', 'JSONDecodeError'),
+            ('{"title":"private-missing-score"}', 'content_validation', 'ValidationError'),
+        ):
+            with self.subTest(stage=stage), self.assertRaises(AIProviderInvalidResponseError) as raised:
+                self.provider(response=FakeResponse(value)).generate_structured(self.request())
+            self.assertEqual(raised.exception.validation_stage, stage)
+            self.assertEqual(raised.exception.validation_error_type, error_type)
+            self.assertNotIn('private', str(raised.exception))
+
     def assert_api_error(self, status, expected):
         with patch("app.modules.analytics.providers.gemini.errors.APIError", FakeApiError):
             with self.assertRaises(expected) as raised:
